@@ -27,164 +27,569 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
 <div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub (passes to your side when it’s off)<br>F: pass to your side anytime<br>C: climb to Level 1 near your tower<br>V: switch camera</div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const G=9.8,L=16.46,W=8.23,HX=4.2,HY=1.83,TOW={x:-7.6,z:-1.2};
-const dark=matchMedia('(prefers-color-scheme: dark)').matches;
-const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);
-ren.shadowMap.enabled=true;document.body.appendChild(ren.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(dark?0x0f1722:0xdfe6ee);
-const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);
+
+const GRAVITY=9.8,FIELD_LENGTH=16.46,FIELD_WIDTH=8.23,HUB_X=4.2,HUB_OPENING_HEIGHT=1.83,BLUE_TOWER={x:-7.6,z:-1.2};
+const prefersDark=matchMedia('(prefers-color-scheme: dark)').matches;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(prefersDark?0x0f1722:0xdfe6ee);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);
 scene.add(new THREE.HemisphereLight(0xffffff,0x445566,.9));
-const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(-6,14,6);sun.castShadow=true;
-Object.assign(sun.shadow.camera,{left:-10,right:10,top:6,bottom:-6,near:1,far:35});sun.shadow.mapSize.set(2048,2048);scene.add(sun);
-const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
-const box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;scene.add(o);return o};
+const sun=new THREE.DirectionalLight(0xffffff,.8);
+sun.position.set(-6,14,6);
+sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-10,right:10,top:6,bottom:-6,near:1,far:35});
+sun.shadow.mapSize.set(2048,2048);
+scene.add(sun);
+const makeMaterial=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
+const addBox=(w,h,d,m,x,y,z)=>{
+  const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+  o.position.set(x,y,z);
+  o.castShadow=o.receiveShadow=true;
+  scene.add(o);
+  return o
+};
+
 // field
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(L,W),M(0x6b7078));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-[[-1,0x1f6feb],[1,0xd33a3a]].forEach(([s,c])=>{const z=new THREE.Mesh(new THREE.PlaneGeometry(4.03,W),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.18}));z.rotation.x=-Math.PI/2;z.position.set(s*(L/2-2.015),.01,0);scene.add(z)});
-box(.06,.012,W,M(0xffffff),0,.01,0);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(FIELD_LENGTH,FIELD_WIDTH),makeMaterial(0x6b7078));
+floor.rotation.x=-Math.PI/2;
+floor.receiveShadow=true;
+scene.add(floor);
 [[-1,0x1f6feb],[1,0xd33a3a]].forEach(([s,c])=>{
- const wm=M(0x2b333d);box(L,.3,.1,wm,0,.15,W/2+.05);box(L,.3,.1,wm,0,.15,-W/2-.05);
- box(.1,1,W,M(c,{transparent:true,opacity:.55}),s*(L/2+.05),.5,0);
- // bumps + trenches flanking hub
- [-1,1].forEach(q=>{box(1.85,.17,1.1,M(0x3a424d),s*HX,.085,q*1.9);
-  box(1.2,.05,.6,M(0x2b333d),s*HX,.56,q*3.75);box(.08,.56,.08,wm,s*HX-.6,.28,q*3.75);box(.08,.56,.08,wm,s*HX+.6,.28,q*3.75)});
+  const z=new THREE.Mesh(new THREE.PlaneGeometry(4.03,FIELD_WIDTH),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.18}));
+  z.rotation.x=-Math.PI/2;
+  z.position.set(s*(FIELD_LENGTH/2-2.015),.01,0);
+  scene.add(z)
 });
+addBox(.06,.012,FIELD_WIDTH,makeMaterial(0xffffff),0,.01,0);
+[[-1,0x1f6feb],[1,0xd33a3a]].forEach(([s,c])=>{
+   const wm=makeMaterial(0x2b333d);
+  addBox(FIELD_LENGTH,.3,.1,wm,0,.15,FIELD_WIDTH/2+.05);
+  addBox(FIELD_LENGTH,.3,.1,wm,0,.15,-FIELD_WIDTH/2-.05);
+   addBox(.1,1,FIELD_WIDTH,makeMaterial(c,{transparent:true,opacity:.55}),s*(FIELD_LENGTH/2+.05),.5,0);
+   // bumps + trenches flanking hub
+   [-1,1].forEach(q=>{
+    addBox(1.85,.17,1.1,makeMaterial(0x3a424d),s*HUB_X,.085,q*1.9);
+     addBox(1.2,.05,.6,makeMaterial(0x2b333d),s*HUB_X,.56,q*3.75);
+    addBox(.08,.56,.08,wm,s*HUB_X-.6,.28,q*3.75);
+    addBox(.08,.56,.08,wm,s*HUB_X+.6,.28,q*3.75)
+  });
+
+});
+
 // score labels
-const pops=[],popMat={};
-function lbl(){const c=document.createElement('canvas');c.width=256;c.height=128;const tx=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false}));sp.scale.set(1.6,.8,1);sp.renderOrder=5;return{c,tx,sp,last:-1}}
-function drawLbl(l,txt,col){const g=l.c.getContext('2d');g.clearRect(0,0,256,128);g.fillStyle='rgba(10,16,26,.8)';g.fillRect(8,16,240,96);g.fillStyle=col;g.font='bold 72px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,128,66);l.tx.needsUpdate=true}
-function pop(k,on){const key=on?'+1':'off';let m=popMat[key];if(!m){const l=lbl();drawLbl(l,key,on?'#5dff9a':'#aab4c2');m=popMat[key]=new THREE.SpriteMaterial({map:l.tx,depthTest:false})}const s=new THREE.Sprite(m);s.scale.set(.9,.45,1);s.position.set(hubs[k].x,2.3,(Math.random()-.5)*.6);s.renderOrder=6;scene.add(s);pops.push({s,t:0})}
+const scorePopups=[],popupMaterials={};
+function createLabel(){
+  const c=document.createElement('canvas');
+  c.width=256;
+  c.height=128;
+  const tx=new THREE.CanvasTexture(c);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false}));
+  sp.scale.set(1.6,.8,1);
+  sp.renderOrder=5;
+  return{c,tx,sp,last:-1}
+}
+function drawLabel(l,txt,col){
+  const g=l.c.getContext('2d');
+  g.clearRect(0,0,256,128);
+  g.fillStyle='rgba(10,16,26,.8)';
+  g.fillRect(8,16,240,96);
+  g.fillStyle=col;
+  g.font='bold 72px sans-serif';
+  g.textAlign='center';
+  g.textBaseline='middle';
+  g.fillText(txt,128,66);
+  l.tx.needsUpdate=true
+}
+function showScorePopup(k,on){
+  const key=on?'+1':'off';
+  let m=popupMaterials[key];
+  if(!m){
+    const l=createLabel();
+    drawLabel(l,key,on?'#5dff9a':'#aab4c2');
+    m=popupMaterials[key]=new THREE.SpriteMaterial({map:l.tx,depthTest:false})
+  }
+  const s=new THREE.Sprite(m);
+  s.scale.set(.9,.45,1);
+  s.position.set(hubs[k].x,2.3,(Math.random()-.5)*.6);
+  s.renderOrder=6;
+  scene.add(s);
+  scorePopups.push({s,age:0})
+}
+
 // hubs
 const hubs={};
 [[-1,0x1f6feb,'me'],[1,0xd33a3a,'opp']].forEach(([s,c,k])=>{
- box(1.2,1.1,1.2,M(c),s*HX,.55,0);
- const f=new THREE.Mesh(new THREE.CylinderGeometry(.62,.42,.55,24,1,true),M(0x888888,{emissive:c,emissiveIntensity:.9,side:THREE.DoubleSide}));
- f.position.set(s*HX,HY-.2,0);scene.add(f);
- box(.1,.7,.1,M(0x333333),s*HX,1.45,0);box(.3,.3,.7,M(0x333333),s*HX+s*.75,.3,0);const lb=lbl();lb.sp.position.set(s*HX,2.8,0);scene.add(lb.sp);lb.last=0;drawLbl(lb,0,s<0?'#6fa8ff':'#ff7b7b');hubs[k]={x:s*HX,mat:f.material,c,lb};
+   addBox(1.2,1.1,1.2,makeMaterial(c),s*HUB_X,.55,0);
+   const f=new THREE.Mesh(new THREE.CylinderGeometry(.62,.42,.55,24,1,true),makeMaterial(0x888888,{emissive:c,emissiveIntensity:.9,side:THREE.DoubleSide}));
+   f.position.set(s*HUB_X,HUB_OPENING_HEIGHT-.2,0);
+  scene.add(f);
+   addBox(.1,.7,.1,makeMaterial(0x333333),s*HUB_X,1.45,0);
+  addBox(.3,.3,.7,makeMaterial(0x333333),s*HUB_X+s*.75,.3,0);
+  const label=createLabel();
+  label.sp.position.set(s*HUB_X,2.8,0);
+  scene.add(label.sp);
+  label.last=0;
+  drawLabel(label,0,s<0?'#6fa8ff':'#ff7b7b');
+  hubs[k]={x:s*HUB_X,mat:f.material,c,scoreLabel:label};
+
 });
+
 // tower
-(()=>{const m=M(0xd8dde3);[-.7,.7].forEach(dz=>box(.08,1.7,.08,m,TOW.x,.85,TOW.z+dz));
- [.69,1.14,1.6].forEach(y=>box(.05,.05,1.4,M(0xe8b400),TOW.x,y,TOW.z))})();
+(()=>{
+  const m=makeMaterial(0xd8dde3);
+  [-.7,.7].forEach(dz=>addBox(.08,1.7,.08,m,BLUE_TOWER.x,.85,BLUE_TOWER.z+dz));
+   [.69,1.14,1.6].forEach(y=>addBox(.05,.05,1.4,makeMaterial(0xe8b400),BLUE_TOWER.x,y,BLUE_TOWER.z))
+})();
+
 // robot
-const robot=new THREE.Group();scene.add(robot);
-const rb=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.8),M(0x1f6feb));rb.position.y=.2;rb.castShadow=true;robot.add(rb);
-const bump=new THREE.Mesh(new THREE.BoxGeometry(.9,.08,.9),M(0x0b2a5c));bump.position.y=.08;robot.add(bump);
-const turret=new THREE.Group();turret.position.y=.5;robot.add(turret);
-const barrel=new THREE.Mesh(new THREE.BoxGeometry(.5,.18,.22),M(0x222831));barrel.position.x=.2;barrel.castShadow=true;turret.add(barrel);
-const post=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.25,12),M(0x444c58));post.position.y=-.1;turret.add(post);
-const R={x:-6.8,z:0,h:0,y:0,climbed:false};
-// fuel
-const bg=new THREE.SphereGeometry(.075,10,8),bm=M(0xf2c200,{roughness:.9}),balls=[];
-for(let i=0;i<130;i++){const m=new THREE.Mesh(bg,bm);m.castShadow=true;const b={m,v:new THREE.Vector3(),st:0};balls.push(b);
- m.position.set((Math.random()-.5)*6,.075,(Math.random()-.5)*5.6);scene.add(m)}
-let held=0;for(let i=0;i<8;i++){const b=balls[i];b.st=1;scene.remove(b.m);held++}
-// red AI robot + red tower
-{const m=M(0xd8dde3);[-.7,.7].forEach(dz=>box(.08,1.7,.08,m,-TOW.x,.85,-TOW.z+dz));[.69,1.14,1.6].forEach(y=>box(.05,.05,1.4,M(0xe8b400),-TOW.x,y,-TOW.z))}
-const O={x:6.8,z:0,h:Math.PI,y:0,held:8,climbed:false,sT:0},ob=new THREE.Group();scene.add(ob);
-{const b1=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.8),M(0xd33a3a));b1.position.y=.2;b1.castShadow=true;ob.add(b1);
-const b2=new THREE.Mesh(new THREE.BoxGeometry(.9,.08,.9),M(0x5c0b0b));b2.position.y=.08;ob.add(b2);
-const tr=new THREE.Mesh(new THREE.BoxGeometry(.5,.18,.22),M(0x222831));tr.position.set(.2,.5,0);tr.castShadow=true;ob.add(tr);
-const ps=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.25,12),M(0x444c58));ps.position.y=.4;ob.add(ps)}
-ob.position.set(O.x,0,O.z);ob.rotation.y=-O.h;
-for(let i=8;i<16;i++){balls[i].st=1;scene.remove(balls[i].m)}
-function oShoot(){const b=balls.find(q=>q.st===1);if(!b)return;const dx=hubs.opp.x-O.x,dz=-O.z,d=Math.hypot(dx,dz),th=1.08,dh=HY+.1-.6,den=2*Math.cos(th)**2*(d*Math.tan(th)-dh);if(den<=0||d<1.2)return;
- const sp=Math.sqrt(G*d*d/den)*(1+(Math.random()-.5)*.03),a=Math.atan2(dz,dx)+(Math.random()-.5)*.05;
- b.st=0;O.held--;scene.add(b.m);b.m.position.set(O.x,.6,O.z);
- b.v.set(Math.cos(a)*Math.cos(th)*sp,Math.sin(th)*sp,Math.sin(a)*Math.cos(th)*sp)}
-function oLob(){const b=balls.find(q=>q.st===1);if(!b)return;const tx=6.2,tz=(Math.random()<.5?-1:1)*(1.3+Math.random()*2.2),dx=tx-O.x,dz=tz-O.z,d=Math.hypot(dx,dz),th=.75,den=2*Math.cos(th)**2*(d*Math.tan(th)+.5);
- const sp=Math.sqrt(G*d*d/den),a=Math.atan2(dz,dx);b.st=0;O.held--;scene.add(b.m);b.m.position.set(O.x,.6,O.z);
- b.v.set(Math.cos(a)*Math.cos(th)*sp,Math.sin(th)*sp,Math.sin(a)*Math.cos(th)*sp)}
-function aiStep(dt){
- if(O.climbed){O.y=Math.min(.75,O.y+dt*.8);ob.position.y=O.y;return}
- const hub=hubs.opp,act=active('opp'),dH=Math.hypot(O.x-hub.x,O.z)||1;
- let free=null,bd=1e9;
- for(const b of balls){if(b.st)continue;const p=b.m.position;if(p.y>.2)continue;const d=Math.hypot(p.x-O.x,p.z-O.z);if(d<bd){bd=d;free=p}}
- let tx=O.x,tz=O.z,aim=0;
- const spot=()=>{const uz=Math.max(-.6,Math.min(.6,O.z/dH)),ux=-Math.sqrt(1-uz*uz);tx=hub.x+ux*3.2;tz=uz*3.2};
- if(t>=145){tx=-TOW.x-.9;tz=-TOW.z;if(Math.hypot(O.x-tx,O.z-tz)<.3){O.climbed=true;O.x=tx;O.z=tz;O.h=0;ob.position.set(O.x,0,O.z);ob.rotation.y=0;return}}
- else if(O.held>0&&act&&(O.held>=6||!free||t>=125)){if(dH>4.8||dH<2||O.x>hub.x)spot();else aim=1}
- else if(O.held>0&&!act&&(O.held>=8||!free)&&O.x<4&&O.x>-2.5)aim=2;
- else if(O.held>=8&&!act&&O.x<=-2.5){tx=-1}
- else if(free&&O.held<20){tx=free.x;tz=free.z}
- else spot();
- if(!aim)for(const k of ['me','opp']){const h=hubs[k],sx=tx-O.x,sz=tz-O.z,l2=sx*sx+sz*sz||1,u=((h.x-O.x)*sx-O.z*sz)/l2;if(u>.02&&u<=1&&Math.hypot(tx-h.x,tz)>1.2&&Math.hypot(O.x+sx*u-h.x,O.z+sz*u)<1.4){const sd=Math.abs(O.z)>.5?Math.sign(O.z):(O.side||1);O.side=sd;tx=h.x;tz=sd*1.9;break}}
- const dx=tx-O.x,dz=tz-O.z,d=Math.hypot(dx,dz);
- const th=aim===1?Math.atan2(-O.z,hub.x-O.x):aim===2?Math.atan2(-O.z,6.2-O.x):(d>.15?Math.atan2(dz,dx):O.h);
- let e=th-O.h;e=Math.atan2(Math.sin(e),Math.cos(e));O.h+=Math.max(-4*dt,Math.min(4*dt,e));
- if(!aim&&d>.1){const s=Math.min(3.4*dt,d);O.x+=dx/d*s;O.z+=dz/d*s}
- for(const k of ['me','opp']){const ex=O.x-hubs[k].x,l=Math.hypot(ex,O.z)||1;if(l<.95){O.x=hubs[k].x+ex/l*.95;O.z=O.z/l*.95}}
- {const ex=O.x-R.x,ez=O.z-R.z,l=Math.hypot(ex,ez);if(l<.9&&l>0){const o=(.9-l)/2;O.x+=ex/l*o;O.z+=ez/l*o;if(!R.climbed){R.x-=ex/l*o;R.z-=ez/l*o}}}
- O.x=Math.max(-L/2+.45,Math.min(L/2-.45,O.x));O.z=Math.max(-W/2+.45,Math.min(W/2-.45,O.z));
- for(const b of balls){if(b.st||O.held>=20)continue;const p=b.m.position;if(p.y<.2&&Math.hypot(p.x-O.x,p.z-O.z)<.62){b.st=1;O.held++;scene.remove(b.m)}}
- if(aim&&O.held>0&&Math.abs(e)<.3){O.sT+=dt;if(O.sT>.17){O.sT=0;aim===1?oShoot():oLob()}}
- ob.position.set(O.x,0,O.z);ob.rotation.y=-O.h}
-// state
-const K={};addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='Enter')go=true;if(e.code==='KeyV')camMode^=1;if(e.code==='KeyC')climb();if(e.code==='Space')e.preventDefault()});
-addEventListener('keyup',e=>K[e.code]=0);
-let go=false,t=0,camMode=0,score={me:0,opp:0},oppFuel=0,autoMe=0,autoOpp=0,first='opp',shotT=0,done=false,oppAcc=0;
-const $=id=>document.getElementById(id);
-$('go').onclick=()=>{go=true;$('go').blur()};
-function active(side){if(t<30||t>=130)return true;const k=Math.floor((t-30)/25);const inact=(k%2===0)?first:(first==='me'?'opp':'me');return side!==inact}
-function climb(){if(!go||done)return;if(R.climbed){R.climbed=false;return}
- if(Math.hypot(R.x-TOW.x,R.z-TOW.z)<2){R.climbed=true;R.x=TOW.x+.9;R.z=TOW.z;R.h=Math.PI;}}
-function popOut(hub,side){const b=balls.find(q=>q.st===2);if(!b)return}
-function score1(side,b){const d=side==='me'?-1:1;b.v.set(d*(1+Math.random()),0,(Math.random()-.5)*3);b.m.position.set(hubs[side].x+d*.95,.3,(Math.random()-.5)*.5);}
-function pass(){const b=balls.find(q=>q.st===1);if(!b)return;const tx=-6.2,tz=(Math.random()<.5?-1:1)*(1.3+Math.random()*2.2),dx=tx-R.x,dz=tz-R.z,d=Math.hypot(dx,dz),th=.75,den=2*Math.cos(th)**2*(d*Math.tan(th)+.5);
- const sp=Math.sqrt(G*d*d/den),a=Math.atan2(dz,dx);b.st=0;held--;scene.add(b.m);b.m.position.set(R.x,.6,R.z);
- b.v.set(Math.cos(a)*Math.cos(th)*sp,Math.sin(th)*sp,Math.sin(a)*Math.cos(th)*sp)}
-function shoot(){const b=balls.find(q=>q.st===1);if(!b)return;
- const hx=hubs.me.x,dx=hx-R.x,dz=-R.z,d=Math.hypot(dx,dz),th=1.08,dh=HY+.1-.6;
- const den=2*Math.cos(th)**2*(d*Math.tan(th)-dh);if(den<=0||d<1.2)return;
- const sp=Math.sqrt(G*d*d/den)*(1+(Math.random()-.5)*.03),a=Math.atan2(dz,dx)+(Math.random()-.5)*.05;
- b.st=0;held--;scene.add(b.m);b.m.position.set(R.x,.6,R.z);
- b.v.set(Math.cos(a)*Math.cos(th)*sp,Math.sin(th)*sp,Math.sin(a)*Math.cos(th)*sp)}
-function stepBalls(dt){
- for(const b of balls){if(b.st!==0)continue;const p=b.m.position,py=p.y;
-  b.v.y-=G*dt;p.addScaledVector(b.v,dt);
-  if(p.y<.075){p.y=.075;b.v.y=Math.abs(b.v.y)>.7?-b.v.y*.45:0;const f=Math.max(0,1-1.2*dt);b.v.x*=f;b.v.z*=f}
-  if(Math.abs(p.x)>L/2-.08){p.x=Math.sign(p.x)*(L/2-.08);b.v.x*=-.5}
-  if(Math.abs(p.z)>W/2-.08){p.z=Math.sign(p.z)*(W/2-.08);b.v.z*=-.5}
-  for(const k of ['me','opp']){const h=hubs[k],dx=p.x-h.x;
-   if(py>HY&&p.y<=HY&&Math.hypot(dx,p.z)<.5){const on=active(k);if(on){k==='me'?score.me++:oppFuel++}pop(k,on);score1(k,b);continue}
-   if(p.y<1.1&&Math.abs(dx)<.68&&Math.abs(p.z)<.68){if(Math.abs(dx)>Math.abs(p.z)){p.x=h.x+Math.sign(dx)*.68;b.v.x*=-.4}else{p.z=Math.sign(p.z)*.68;b.v.z*=-.4}}}
-  if(p.y<.2&&held<20&&!R.climbed&&Math.hypot(p.x-R.x,p.z-R.z)<.62){b.st=1;held++;scene.remove(b.m)}}}
-function end(){done=true;const myC=R.climbed?15:0,oc=O.climbed?15:0,me=score.me+myC,op=oppFuel+oc;
- $('msg').innerHTML=`<div class="card"><h1>${me>op?'You win':me<op?'You lose':'Tie'}</h1>Blue ${me} (${score.me} fuel + ${myC} climb)<br>Red ${op} (${oppFuel} fuel + ${oc} climb)<br><br>Reload the page to play again.</div>`}
-function update(dt){
- if(!go){return}$('msg').style.display=done?'flex':'none';if(done)return;
- const prev=t;t+=dt;
- if(prev<20&&t>=20){autoMe=score.me;autoOpp=Math.round(oppFuel);first=autoMe>autoOpp?'me':'opp'}
- if(t>=160){end();return}
- // drive
- if(!R.climbed){R.h+=((K.KeyL?1:0)-(K.KeyJ?1:0))*3*dt;
-  const f=(K.KeyW?1:0)-(K.KeyS?1:0),s=(K.KeyD?1:0)-(K.KeyA?1:0),sp=4;
-  R.x+=(Math.cos(R.h)*f-Math.sin(R.h)*s)*sp*dt;R.z+=(Math.sin(R.h)*f+Math.cos(R.h)*s)*sp*dt;
-  R.x=Math.max(-L/2+.45,Math.min(L/2-.45,R.x));R.z=Math.max(-W/2+.45,Math.min(W/2-.45,R.z));
-  for(const k of ['me','opp']){const dx=R.x-hubs[k].x,dz=R.z,d=Math.hypot(dx,dz);if(d<.95){R.x=hubs[k].x+dx/d*.95;R.z=dz/d*.95}}
-  R.y=0}else R.y=Math.min(.75,R.y+dt*.8);
- robot.position.set(R.x,R.y,R.z);robot.rotation.y=-R.h;
- turret.rotation.y=-(Math.atan2(-R.z,hubs.me.x-R.x)-R.h);
- shotT+=dt;if(K.Space&&!R.climbed&&shotT>.125){shotT=0;active('me')?shoot():pass()}else if(K.KeyF&&!R.climbed&&shotT>.2){shotT=0;pass()}
- stepBalls(dt);for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.t+=dt;p.s.position.y+=dt*1.3;if(p.t>.7){scene.remove(p.s);pops.splice(i,1)}}
- // opponent: simple scoring rate while its hub is active
- aiStep(dt);
- // HUD
- const rem=Math.max(0,(t<20?20:160)-t);$('tm').textContent=Math.floor(rem/60)+':'+String(Math.floor(rem%60)).padStart(2,'0');
- $('ph').textContent=t<20?'Autonomous':t<30?'Transition (both active)':t>=130?'End game (both active)':'Teleop · shift '+(Math.floor((t-30)/25)+1);
- $('sb').textContent=score.me+(R.climbed&&t>=130?15:0);$('sr').textContent=oppFuel+(O.climbed&&t>=130?15:0);
- const am=active('me'),ao=active('opp');
- $('hb').textContent='You (blue) · hub '+(am?'ACTIVE':'off');$('hb').className=am?'on':'offc';
- $('hr').textContent='Opponent (red) · hub '+(ao?'ACTIVE':'off');$('hr').className=ao?'on':'offc';
- hubs.me.mat.emissiveIntensity=am?.9:0;hubs.opp.mat.emissiveIntensity=ao?.9:0;
- $('held').textContent=held;for(const k of ['me','opp']){const sc=k==='me'?score.me+(R.climbed&&t>=130?15:0):oppFuel+(O.climbed&&t>=130?15:0),l=hubs[k].lb;if(l.last!==sc){l.last=sc;drawLbl(l,sc,k==='me'?'#6fa8ff':'#ff7b7b')}}$('brk').textContent='Fuel '+score.me+' · Climb '+(R.climbed?15:0);$('clm').textContent=R.climbed?'Tower: Level 1 (+15)':'Tower: not climbed';
+const playerMesh=new THREE.Group();
+scene.add(playerMesh);
+const rb=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.8),makeMaterial(0x1f6feb));
+rb.position.y=.2;
+rb.castShadow=true;
+playerMesh.add(rb);
+const bump=new THREE.Mesh(new THREE.BoxGeometry(.9,.08,.9),makeMaterial(0x0b2a5c));
+bump.position.y=.08;
+playerMesh.add(bump);
+const turret=new THREE.Group();
+turret.position.y=.5;
+playerMesh.add(turret);
+const barrel=new THREE.Mesh(new THREE.BoxGeometry(.5,.18,.22),makeMaterial(0x222831));
+barrel.position.x=.2;
+barrel.castShadow=true;
+turret.add(barrel);
+const post=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.25,12),makeMaterial(0x444c58));
+post.position.y=-.1;
+turret.add(post);
+const player={x:-6.8,z:0,h:0,y:0,climbed:false};
+
+// fuel (ball.state: FREE = on the field, HELD = carried by a robot)
+const FREE=0,HELD=1;
+const fuelGeometry=new THREE.SphereGeometry(.075,10,8),fuelMaterial=makeMaterial(0xf2c200,{roughness:.9}),fuelBalls=[];
+for(let i=0;i<130;i++){
+  const m=new THREE.Mesh(fuelGeometry,fuelMaterial);
+  m.castShadow=true;
+  const ball={m,v:new THREE.Vector3(),state:FREE};
+  fuelBalls.push(ball);
+   m.position.set((Math.random()-.5)*6,.075,(Math.random()-.5)*5.6);
+  scene.add(m)
 }
-function camUpdate(){
- const fx=Math.cos(R.h),fz=Math.sin(R.h);
- const tp=camMode?new THREE.Vector3(0,12.5,8):new THREE.Vector3(R.x-fx*3.4,2.6,R.z-fz*3.4);
- cam.position.lerp(tp,.12);cam.lookAt(camMode?new THREE.Vector3(0,0,0):new THREE.Vector3(R.x+fx*1.5,.6,R.z+fz*1.5))}
+let playerHeld=0;
+for(let i=0;i<8;i++){
+  const ball=fuelBalls[i];
+  ball.state=HELD;
+  scene.remove(ball.m);
+  playerHeld++
+}
+
+// red AI robot + red tower
+{
+  const m=makeMaterial(0xd8dde3);
+  [-.7,.7].forEach(dz=>addBox(.08,1.7,.08,m,-BLUE_TOWER.x,.85,-BLUE_TOWER.z+dz));
+  [.69,1.14,1.6].forEach(y=>addBox(.05,.05,1.4,makeMaterial(0xe8b400),-BLUE_TOWER.x,y,-BLUE_TOWER.z))
+}
+const aiBot={x:6.8,z:0,h:Math.PI,y:0,playerHeld:8,climbed:false,sT:0},aiBotMesh=new THREE.Group();
+scene.add(aiBotMesh);
+{
+  const b1=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.8),makeMaterial(0xd33a3a));
+  b1.position.y=.2;
+  b1.castShadow=true;
+  aiBotMesh.add(b1);
+   const b2=new THREE.Mesh(new THREE.BoxGeometry(.9,.08,.9),makeMaterial(0x5c0b0b));
+  b2.position.y=.08;
+  aiBotMesh.add(b2);
+   const tr=new THREE.Mesh(new THREE.BoxGeometry(.5,.18,.22),makeMaterial(0x222831));
+  tr.position.set(.2,.5,0);
+  tr.castShadow=true;
+  aiBotMesh.add(tr);
+   const ps=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.25,12),makeMaterial(0x444c58));
+  ps.position.y=.4;
+  aiBotMesh.add(ps)
+}
+aiBotMesh.position.set(aiBot.x,0,aiBot.z);
+aiBotMesh.rotation.y=-aiBot.h;
+for(let i=8;i<16;i++){
+  fuelBalls[i].state=HELD;
+  scene.remove(fuelBalls[i].m)
+}
+function aiShootAtHub(){
+  const ball=fuelBalls.find(q=>q.state===HELD);
+  if(!ball)return;
+  const dx=hubs.opp.x-aiBot.x,dz=-aiBot.z,d=Math.hypot(dx,dz),th=1.08,dh=HUB_OPENING_HEIGHT+.1-.6,den=2*Math.cos(th)**2*(d*Math.tan(th)-dh);
+  if(den<=0||d<1.2)return;
+   const sp=Math.sqrt(GRAVITY*d*d/den)*(1+(Math.random()-.5)*.03),a=Math.atan2(dz,dx)+(Math.random()-.5)*.05;
+   ball.state=FREE;
+  aiBot.held--;
+  scene.add(ball.m);
+  ball.m.position.set(aiBot.x,.6,aiBot.z);
+   ball.v.set(Math.cos(a)*Math.cos(th)*sp,Math.sin(th)*sp,Math.sin(a)*Math.cos(th)*sp)
+}
+function aiLobToOwnSide(){
+  const ball=fuelBalls.find(q=>q.state===HELD);
+  if(!ball)return;
+  const tx=6.2,tz=(Math.random()<.5?-1:1)*(1.3+Math.random()*2.2),dx=tx-aiBot.x,dz=tz-aiBot.z,d=Math.hypot(dx,dz),th=.75,den=2*Math.cos(th)**2*(d*Math.tan(th)+.5);
+   const sp=Math.sqrt(GRAVITY*d*d/den),a=Math.atan2(dz,dx);
+  ball.state=FREE;
+  aiBot.held--;
+  scene.add(ball.m);
+  ball.m.position.set(aiBot.x,.6,aiBot.z);
+   ball.v.set(Math.cos(a)*Math.cos(th)*sp,Math.sin(th)*sp,Math.sin(a)*Math.cos(th)*sp)
+}
+function updateAiBot(dt){
+   if(aiBot.climbed){
+    aiBot.y=Math.min(.75,aiBot.y+dt*.8);
+    aiBotMesh.position.y=aiBot.y;
+    return
+  }
+  const hub=hubs.opp,hubIsActive=isHubActive('opp'),dH=Math.hypot(aiBot.x-hub.x,aiBot.z)||1;
+   let free=null,bd=1e9;
+   for(const ball of fuelBalls){
+    if(ball.state!==FREE)continue;
+    const p=ball.m.position;
+    if(p.y>.2)continue;
+    const d=Math.hypot(p.x-aiBot.x,p.z-aiBot.z);
+    if(d<bd){
+      bd=d;
+      free=p
+    }
+
+  }
+  let tx=aiBot.x,tz=aiBot.z,aim=0;
+   const goToShootingSpot=()=>{
+    const uz=Math.max(-.6,Math.min(.6,aiBot.z/dH)),ux=-Math.sqrt(1-uz*uz);
+    tx=hub.x+ux*3.2;
+    tz=uz*3.2
+  };
+   if(matchTime>=145){
+    tx=-BLUE_TOWER.x-.9;
+    tz=-BLUE_TOWER.z;
+    if(Math.hypot(aiBot.x-tx,aiBot.z-tz)<.3){
+      aiBot.climbed=true;
+      aiBot.x=tx;
+      aiBot.z=tz;
+      aiBot.h=0;
+      aiBotMesh.position.set(aiBot.x,0,aiBot.z);
+      aiBotMesh.rotation.y=0;
+      return
+    }
+
+  }
+  else if(aiBot.held>0&&hubIsActive&&(aiBot.held>=6||!free||matchTime>=125)){
+    if(dH>4.8||dH<2||aiBot.x>hub.x)goToShootingSpot();
+    else aim=1
+  }
+  else if(aiBot.held>0&&!hubIsActive&&(aiBot.held>=8||!free)&&aiBot.x<4&&aiBot.x>-2.5)aim=2;
+   else if(aiBot.held>=8&&!hubIsActive&&aiBot.x<=-2.5){
+    tx=-1
+  }
+  else if(free&&aiBot.held<20){
+    tx=free.x;
+    tz=free.z
+  }
+  else goToShootingSpot();
+   if(!aim)for(const k of ['me','opp']){
+    const h=hubs[k],sx=tx-aiBot.x,sz=tz-aiBot.z,l2=sx*sx+sz*sz||1,u=((h.x-aiBot.x)*sx-aiBot.z*sz)/l2;
+    if(u>.02&&u<=1&&Math.hypot(tx-h.x,tz)>1.2&&Math.hypot(aiBot.x+sx*u-h.x,aiBot.z+sz*u)<1.4){
+      const sd=Math.abs(aiBot.z)>.5?Math.sign(aiBot.z):(aiBot.side||1);
+      aiBot.side=sd;
+      tx=h.x;
+      tz=sd*1.9;
+      break
+    }
+
+  }
+  const dx=tx-aiBot.x,dz=tz-aiBot.z,d=Math.hypot(dx,dz);
+   const th=aim===1?Math.atan2(-aiBot.z,hub.x-aiBot.x):aim===2?Math.atan2(-aiBot.z,6.2-aiBot.x):(d>.15?Math.atan2(dz,dx):aiBot.h);
+   let e=th-aiBot.h;
+  e=Math.atan2(Math.sin(e),Math.cos(e));
+  aiBot.h+=Math.max(-4*dt,Math.min(4*dt,e));
+   if(!aim&&d>.1){
+    const s=Math.min(3.4*dt,d);
+    aiBot.x+=dx/d*s;
+    aiBot.z+=dz/d*s
+  }
+  for(const k of ['me','opp']){
+    const ex=aiBot.x-hubs[k].x,l=Math.hypot(ex,aiBot.z)||1;
+    if(l<.95){
+      aiBot.x=hubs[k].x+ex/l*.95;
+      aiBot.z=aiBot.z/l*.95
+    }
+
+  }
+  {
+    const ex=aiBot.x-player.x,ez=aiBot.z-player.z,l=Math.hypot(ex,ez);
+    if(l<.9&&l>0){
+      const o=(.9-l)/2;
+      aiBot.x+=ex/l*o;
+      aiBot.z+=ez/l*o;
+      if(!player.climbed){
+        player.x-=ex/l*o;
+        player.z-=ez/l*o
+      }
+
+    }
+
+  }
+  aiBot.x=Math.max(-FIELD_LENGTH/2+.45,Math.min(FIELD_LENGTH/2-.45,aiBot.x));
+  aiBot.z=Math.max(-FIELD_WIDTH/2+.45,Math.min(FIELD_WIDTH/2-.45,aiBot.z));
+   for(const ball of fuelBalls){
+    if(ball.state!==FREE||aiBot.held>=20)continue;
+    const p=ball.m.position;
+    if(p.y<.2&&Math.hypot(p.x-aiBot.x,p.z-aiBot.z)<.62){
+      ball.state=HELD;
+      aiBot.held++;
+      scene.remove(ball.m)
+    }
+
+  }
+  if(aim&&aiBot.held>0&&Math.abs(e)<.3){
+    aiBot.sT+=dt;
+    if(aiBot.sT>.17){
+      aiBot.sT=0;
+      aim===1?aiShootAtHub():aiLobToOwnSide()
+    }
+
+  }
+  aiBotMesh.position.set(aiBot.x,0,aiBot.z);
+  aiBotMesh.rotation.y=-aiBot.h
+}
+
+// state
+const keys={};
+addEventListener('keydown',e=>{
+  keys[e.code]=1;
+  if(e.code==='Enter')matchStarted=true;
+  if(e.code==='KeyV')cameraMode^=1;
+  if(e.code==='KeyC')toggleClimb();
+  if(e.code==='Space')e.preventDefault()
+});
+addEventListener('keyup',e=>keys[e.code]=0);
+let matchStarted=false,matchOver=false,matchTime=0,cameraMode=0,shotTimer=0;
+let playerFuelScore=0,aiFuelScore=0,playerAutoScore=0,aiAutoScore=0,firstInactiveSide='opp';
+const byId=id=>document.getElementById(id);
+byId('go').onclick=()=>{
+  matchStarted=true;
+  byId('go').blur()
+};
+function isHubActive(side){
+  if(matchTime<30||matchTime>=130)return true;
+  const k=Math.floor((matchTime-30)/25);
+  const inact=(k%2===0)?firstInactiveSide:(firstInactiveSide==='me'?'opp':'me');
+  return side!==inact
+}
+function toggleClimb(){
+  if(!matchStarted||matchOver)return;
+  if(player.climbed){
+    player.climbed=false;
+    return
+  }
+  if(Math.hypot(player.x-BLUE_TOWER.x,player.z-BLUE_TOWER.z)<2){
+    player.climbed=true;
+    player.x=BLUE_TOWER.x+.9;
+    player.z=BLUE_TOWER.z;
+    player.h=Math.PI;
+
+  }
+
+}
+function ejectFromHubBack(side,ball){
+  const d=side==='me'?-1:1;
+  ball.v.set(d*(1+Math.random()),0,(Math.random()-.5)*3);
+  ball.m.position.set(hubs[side].x+d*.95,.3,(Math.random()-.5)*.5);
+
+}
+function passToOwnSide(){
+  const ball=fuelBalls.find(q=>q.state===HELD);
+  if(!ball)return;
+  const tx=-6.2,tz=(Math.random()<.5?-1:1)*(1.3+Math.random()*2.2),dx=tx-player.x,dz=tz-player.z,d=Math.hypot(dx,dz),th=.75,den=2*Math.cos(th)**2*(d*Math.tan(th)+.5);
+   const sp=Math.sqrt(GRAVITY*d*d/den),a=Math.atan2(dz,dx);
+  ball.state=FREE;
+  playerHeld--;
+  scene.add(ball.m);
+  ball.m.position.set(player.x,.6,player.z);
+   ball.v.set(Math.cos(a)*Math.cos(th)*sp,Math.sin(th)*sp,Math.sin(a)*Math.cos(th)*sp)
+}
+function shootAtHub(){
+  const ball=fuelBalls.find(q=>q.state===HELD);
+  if(!ball)return;
+   const hx=hubs.me.x,dx=hx-player.x,dz=-player.z,d=Math.hypot(dx,dz),th=1.08,dh=HUB_OPENING_HEIGHT+.1-.6;
+   const den=2*Math.cos(th)**2*(d*Math.tan(th)-dh);
+  if(den<=0||d<1.2)return;
+   const sp=Math.sqrt(GRAVITY*d*d/den)*(1+(Math.random()-.5)*.03),a=Math.atan2(dz,dx)+(Math.random()-.5)*.05;
+   ball.state=FREE;
+  playerHeld--;
+  scene.add(ball.m);
+  ball.m.position.set(player.x,.6,player.z);
+   ball.v.set(Math.cos(a)*Math.cos(th)*sp,Math.sin(th)*sp,Math.sin(a)*Math.cos(th)*sp)
+}
+function updateFuel(dt){
+   for(const ball of fuelBalls){
+    if(ball.state!==FREE)continue;
+    const p=ball.m.position,py=p.y;
+     ball.v.y-=GRAVITY*dt;
+    p.addScaledVector(ball.v,dt);
+     if(p.y<.075){
+      p.y=.075;
+      ball.v.y=Math.abs(ball.v.y)>.7?-ball.v.y*.45:0;
+      const f=Math.max(0,1-1.2*dt);
+      ball.v.x*=f;
+      ball.v.z*=f
+    }
+    if(Math.abs(p.x)>FIELD_LENGTH/2-.08){
+      p.x=Math.sign(p.x)*(FIELD_LENGTH/2-.08);
+      ball.v.x*=-.5
+    }
+    if(Math.abs(p.z)>FIELD_WIDTH/2-.08){
+      p.z=Math.sign(p.z)*(FIELD_WIDTH/2-.08);
+      ball.v.z*=-.5
+    }
+    for(const k of ['me','opp']){
+      const h=hubs[k],dx=p.x-h.x;
+       if(py>HUB_OPENING_HEIGHT&&p.y<=HUB_OPENING_HEIGHT&&Math.hypot(dx,p.z)<.5){
+        const on=isHubActive(k);
+        if(on){
+          k==='me'?playerFuelScore++:aiFuelScore++
+        }
+        showScorePopup(k,on);
+        ejectFromHubBack(k,ball);
+        continue
+      }
+      if(p.y<1.1&&Math.abs(dx)<.68&&Math.abs(p.z)<.68){
+        if(Math.abs(dx)>Math.abs(p.z)){
+          p.x=h.x+Math.sign(dx)*.68;
+          ball.v.x*=-.4
+        } else{
+          p.z=Math.sign(p.z)*.68;
+          ball.v.z*=-.4
+        }
+
+      }
+
+    }
+    if(p.y<.2&&playerHeld<20&&!player.climbed&&Math.hypot(p.x-player.x,p.z-player.z)<.62){
+      ball.state=HELD;
+      playerHeld++;
+      scene.remove(ball.m)
+    }
+
+  }
+
+}
+function endMatch(){
+  matchOver=true;
+  const myC=player.climbed?15:0,oc=aiBot.climbed?15:0,me=playerFuelScore+myC,op=aiFuelScore+oc;
+   byId('msg').innerHTML=`<div class="card"><h1>${me>op?'You win':me<op?'You lose':'Tie'}</h1>Blue ${me} (${playerFuelScore} fuel + ${myC} climb)<br>Red ${op} (${aiFuelScore} fuel + ${oc} climb)<br><br>Reload the page to play again.</div>`
+}
+function updateMatch(dt){
+   if(!matchStarted){
+    return
+  }
+  byId('msg').style.display=matchOver?'flex':'none';
+  if(matchOver)return;
+   const prev=matchTime;
+  matchTime+=dt;
+   if(prev<20&&matchTime>=20){
+    playerAutoScore=playerFuelScore;
+    aiAutoScore=Math.round(aiFuelScore);
+    firstInactiveSide=playerAutoScore>aiAutoScore?'me':'opp'
+  }
+  if(matchTime>=160){
+    endMatch();
+    return
+  }
+  // drive
+   if(!player.climbed){
+    player.h+=((keys.KeyL?1:0)-(keys.KeyJ?1:0))*3*dt;
+     const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),sp=4;
+     player.x+=(Math.cos(player.h)*f-Math.sin(player.h)*s)*sp*dt;
+    player.z+=(Math.sin(player.h)*f+Math.cos(player.h)*s)*sp*dt;
+     player.x=Math.max(-FIELD_LENGTH/2+.45,Math.min(FIELD_LENGTH/2-.45,player.x));
+    player.z=Math.max(-FIELD_WIDTH/2+.45,Math.min(FIELD_WIDTH/2-.45,player.z));
+     for(const k of ['me','opp']){
+      const dx=player.x-hubs[k].x,dz=player.z,d=Math.hypot(dx,dz);
+      if(d<.95){
+        player.x=hubs[k].x+dx/d*.95;
+        player.z=dz/d*.95
+      }
+
+    }
+    player.y=0
+  } else player.y=Math.min(.75,player.y+dt*.8);
+   playerMesh.position.set(player.x,player.y,player.z);
+  playerMesh.rotation.y=-player.h;
+   turret.rotation.y=-(Math.atan2(-player.z,hubs.me.x-player.x)-player.h);
+   shotTimer+=dt;
+  if(keys.Space&&!player.climbed&&shotTimer>.125){
+    shotTimer=0;
+    isHubActive('me')?shootAtHub():passToOwnSide()
+  } else if(keys.KeyF&&!player.climbed&&shotTimer>.2){
+    shotTimer=0;
+    passToOwnSide()
+  }
+  updateFuel(dt);
+  for(let i=scorePopups.length-1;i>=0;i--){
+    const p=scorePopups[i];
+    p.age+=dt;
+    p.s.position.y+=dt*1.3;
+    if(p.age>.7){
+      scene.remove(p.s);
+      scorePopups.splice(i,1)
+    }
+
+  }
+  // red AI robot plays on its own
+   updateAiBot(dt);
+   // HUD
+   const rem=Math.max(0,(matchTime<20?20:160)-matchTime);
+  byId('tm').textContent=Math.floor(rem/60)+':'+String(Math.floor(rem%60)).padStart(2,'0');
+   byId('ph').textContent=matchTime<20?'Autonomous':matchTime<30?'Transition (both active)':matchTime>=130?'End game (both active)':'Teleop · shift '+(Math.floor((matchTime-30)/25)+1);
+   byId('sb').textContent=playerFuelScore+(player.climbed&&matchTime>=130?15:0);
+  byId('sr').textContent=aiFuelScore+(aiBot.climbed&&matchTime>=130?15:0);
+   const playerHubActive=isHubActive('me'),aiHubActive=isHubActive('opp');
+   byId('hb').textContent='You (blue) · hub '+(playerHubActive?'ACTIVE':'off');
+  byId('hb').className=playerHubActive?'on':'offc';
+   byId('hr').textContent='Opponent (red) · hub '+(aiHubActive?'ACTIVE':'off');
+  byId('hr').className=aiHubActive?'on':'offc';
+   hubs.me.mat.emissiveIntensity=playerHubActive?.9:0;
+  hubs.opp.mat.emissiveIntensity=aiHubActive?.9:0;
+   byId('held').textContent=playerHeld;
+  for(const k of ['me','opp']){
+    const sc=k==='me'?playerFuelScore+(player.climbed&&matchTime>=130?15:0):aiFuelScore+(aiBot.climbed&&matchTime>=130?15:0),l=hubs[k].scoreLabel;
+    if(l.last!==sc){
+      l.last=sc;
+      drawLabel(l,sc,k==='me'?'#6fa8ff':'#ff7b7b')
+    }
+
+  }
+  byId('brk').textContent='Fuel '+playerFuelScore+' · Climb '+(player.climbed?15:0);
+  byId('clm').textContent=player.climbed?'Tower: Level 1 (+15)':'Tower: not climbed';
+
+}
+function updateCamera(){
+   const fx=Math.cos(player.h),fz=Math.sin(player.h);
+   const tp=cameraMode?new THREE.Vector3(0,12.5,8):new THREE.Vector3(player.x-fx*3.4,2.6,player.z-fz*3.4);
+   camera.position.lerp(tp,.12);
+  camera.lookAt(cameraMode?new THREE.Vector3(0,0,0):new THREE.Vector3(player.x+fx*1.5,.6,player.z+fz*1.5))
+}
 let last=performance.now();
-(function loop(n){requestAnimationFrame(loop);const dt=Math.min(.033,(n-last)/1000);last=n;
- if(go&&!done)$('msg').style.display='none';update(dt);camUpdate();ren.render(scene,cam)})(last);
-addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
-cam.position.set(R.x-3.4,2.6,0);
+(function loop(n){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.033,(n-last)/1000);
+  last=n;
+   if(matchStarted&&!matchOver)byId('msg').style.display='none';
+  updateMatch(dt);
+  updateCamera();
+  renderer.render(scene,camera)
+})(last);
+addEventListener('resize',()=>{
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix()
+});
+camera.position.set(player.x-3.4,2.6,0);
 </script></body></html>
