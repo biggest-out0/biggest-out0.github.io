@@ -17,14 +17,26 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
 #side .card{text-align:left}
 #msg{z-index:10;position:fixed;inset:0;display:flex;align-items:safe center;justify-content:center;overflow:auto;padding:80px 10px 10px;box-sizing:border-box}
 #msg .card{padding:16px 26px;font-size:18px;max-width:min(520px,92vw)}#msg h1{margin:0 0 6px;font-size:38px}
+#settings{z-index:20;position:fixed;inset:0;display:none;align-items:safe center;justify-content:center;background:rgba(0,0,0,.45);padding:20px;box-sizing:border-box;overflow:auto}
+#settings .card{text-align:left;padding:18px 26px;font-size:18px;max-width:min(460px,92vw)}
+#settings h2{margin:0 0 10px;font-size:32px}
+.seg{display:flex;gap:8px;margin:10px 0}
+.seg button,.btn{font:inherit;font-weight:700;font-size:20px;padding:8px 16px;border:2px solid var(--blue);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+.seg button.sel,.btn.prim{background:var(--blue);color:#fff}
+#gear{z-index:6;position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel)}
 </style></head><body>
 <div id="hud">
  <div class="card" id="blue"><b id="sb">0</b><span id="hb">You (blue) · hub</span></div>
  <div class="card" id="mid"><b id="tm">0:20</b><span id="ph">Autonomous</span></div>
  <div class="card" id="red"><b id="sr">0</b><span id="hr">Opponent (red) · hub</span></div>
 </div>
-<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot (passes when your hub is off) · F pass anytime · C climb L1 near tower · V camera</div></div></div>
-<div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub (passes to your side when it’s off)<br>F: pass to your side anytime<br>C: climb to Level 1 near your tower<br>V: switch camera</div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button></div></div>
+<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot (passes when your hub is off) · F pass anytime · C climb L1 near tower · V camera · Esc settings</div></div></div>
+<div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub (passes to your side when it’s off)<br>F: pass to your side anytime<br>C: climb to Level 1 near your tower<br>V: switch camera<br>Esc: settings (robot-centric or field-centric drive)</div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div></div>
+<button class="btn" id="gear">Settings</button>
+<div id="settings"><div class="card"><h2>Settings</h2><b>Drive mode</b>
+<div class="seg"><button id="modeRobot">Robot-centric</button><button id="modeField">Field-centric</button></div>
+<div id="modeHelp" style="color:var(--muted)"></div>
+<div style="margin-top:14px"><button class="btn prim" id="closeSettings">Close</button></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 
@@ -193,7 +205,7 @@ for(let i=0;i<8;i++){
   [-.7,.7].forEach(dz=>addBox(.08,1.7,.08,m,-BLUE_TOWER.x,.85,-BLUE_TOWER.z+dz));
   [.69,1.14,1.6].forEach(y=>addBox(.05,.05,1.4,makeMaterial(0xe8b400),-BLUE_TOWER.x,y,-BLUE_TOWER.z))
 }
-const aiBot={x:6.8,z:0,h:Math.PI,y:0,playerHeld:8,climbed:false,sT:0},aiBotMesh=new THREE.Group();
+const aiBot={x:6.8,z:0,h:Math.PI,y:0,held:8,climbed:false,sT:0},aiBotMesh=new THREE.Group();
 scene.add(aiBotMesh);
 {
   const b1=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.8),makeMaterial(0xd33a3a));
@@ -361,6 +373,27 @@ function updateAiBot(dt){
 
 // state
 const keys={};
+let fieldCentric=false,settingsOpen=false;
+try{fieldCentric=localStorage.getItem('fieldCentric')==='1'}catch(e){}
+function setupSettings(){
+  const panel=byId('settings');
+  const refresh=()=>{
+    byId('modeRobot').className=fieldCentric?'':'sel';
+    byId('modeField').className=fieldCentric?'sel':'';
+    byId('modeHelp').textContent=fieldCentric
+      ?'W/S move toward the opposing wall or back, and A/D move sideways across the field, whichever way the robot faces. J/L still turn the robot. The camera stays behind your alliance wall.'
+      :'W/S drive the way the robot faces, A/D slide it sideways, and J/L turn it. The camera follows behind the robot.';
+  };
+  const setMode=value=>{fieldCentric=value;try{localStorage.setItem('fieldCentric',value?'1':'0')}catch(e){}refresh();document.activeElement.blur()};
+  const setOpen=open=>{settingsOpen=open;panel.style.display=open?'flex':'none';document.activeElement.blur()};
+  byId('modeRobot').onclick=()=>setMode(false);
+  byId('modeField').onclick=()=>setMode(true);
+  byId('openSettings').onclick=()=>setOpen(true);
+  byId('gear').onclick=()=>setOpen(true);
+  byId('closeSettings').onclick=()=>setOpen(false);
+  addEventListener('keydown',e=>{if(e.code==='Escape')setOpen(!settingsOpen)});
+  refresh();
+}
 addEventListener('keydown',e=>{
   keys[e.code]=1;
   if(e.code==='Enter')matchStarted=true;
@@ -372,6 +405,7 @@ addEventListener('keyup',e=>keys[e.code]=0);
 let matchStarted=false,matchOver=false,matchTime=0,cameraMode=0,shotTimer=0;
 let playerFuelScore=0,aiFuelScore=0,playerAutoScore=0,aiAutoScore=0,firstInactiveSide='opp';
 const byId=id=>document.getElementById(id);
+setupSettings();
 byId('go').onclick=()=>{
   matchStarted=true;
   byId('go').blur()
@@ -486,6 +520,7 @@ function endMatch(){
    byId('msg').innerHTML=`<div class="card"><h1>${me>op?'You win':me<op?'You lose':'Tie'}</h1>Blue ${me} (${playerFuelScore} fuel + ${myC} climb)<br>Red ${op} (${aiFuelScore} fuel + ${oc} climb)<br><br>Reload the page to play again.</div>`
 }
 function updateMatch(dt){
+  if(settingsOpen)return;
    if(!matchStarted){
     return
   }
@@ -506,8 +541,8 @@ function updateMatch(dt){
    if(!player.climbed){
     player.h+=((keys.KeyL?1:0)-(keys.KeyJ?1:0))*3*dt;
      const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),sp=4;
-     player.x+=(Math.cos(player.h)*f-Math.sin(player.h)*s)*sp*dt;
-    player.z+=(Math.sin(player.h)*f+Math.cos(player.h)*s)*sp*dt;
+     player.x+=(fieldCentric?f:Math.cos(player.h)*f-Math.sin(player.h)*s)*sp*dt;
+    player.z+=(fieldCentric?s:Math.sin(player.h)*f+Math.cos(player.h)*s)*sp*dt;
      player.x=Math.max(-FIELD_LENGTH/2+.45,Math.min(FIELD_LENGTH/2-.45,player.x));
     player.z=Math.max(-FIELD_WIDTH/2+.45,Math.min(FIELD_WIDTH/2-.45,player.z));
      for(const k of ['me','opp']){
@@ -572,9 +607,9 @@ function updateMatch(dt){
 }
 function updateCamera(){
    const fx=Math.cos(player.h),fz=Math.sin(player.h);
-   const tp=cameraMode?new THREE.Vector3(0,12.5,8):new THREE.Vector3(player.x-fx*3.4,2.6,player.z-fz*3.4);
+   const tp=cameraMode?new THREE.Vector3(0,12.5,8):fieldCentric?new THREE.Vector3(player.x-4.2,3.4,player.z*.6):new THREE.Vector3(player.x-fx*3.4,2.6,player.z-fz*3.4);
    camera.position.lerp(tp,.12);
-  camera.lookAt(cameraMode?new THREE.Vector3(0,0,0):new THREE.Vector3(player.x+fx*1.5,.6,player.z+fz*1.5))
+  camera.lookAt(cameraMode?new THREE.Vector3(0,0,0):fieldCentric?new THREE.Vector3(player.x+1.5,.6,player.z):new THREE.Vector3(player.x+fx*1.5,.6,player.z+fz*1.5))
 }
 let last=performance.now();
 (function loop(n){
