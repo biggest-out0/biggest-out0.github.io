@@ -7,24 +7,24 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#e8eef6;--panel:rgba(14,22,34,.86);--muted:#93a1b3;--ok:#4cd07d;--off:#6b7788}}
 :root[data-theme="dark"]{--ink:#e8eef6;--panel:rgba(14,22,34,.86);--muted:#93a1b3;--ok:#4cd07d;--off:#6b7788}
 html,body{height:100%;margin:0;overflow:hidden;background:#0f1722;color:var(--ink);font-family:"Barlow Condensed",system-ui,sans-serif}
-canvas{display:block;position:fixed;inset:0}
-#hud{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);display:flex;justify-content:center;gap:10px;padding:10px;pointer-events:none}
+canvas{display:block;position:fixed;inset:0;z-index:0}
+#hud{z-index:5;position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);display:flex;justify-content:center;gap:10px;padding:10px;pointer-events:none}
 .card{background:var(--panel);border-radius:10px;padding:6px 16px;text-align:center;min-width:120px;backdrop-filter:blur(6px)}
 .card b{display:block;font-size:34px;line-height:1}.card span{font-size:16px;color:var(--muted)}
 #blue b{color:var(--blue)}#red b{color:var(--red)}
 #mid b{font-size:40px}.on{color:var(--ok)!important}.offc{color:var(--off)!important}
-#side{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));font-size:17px;line-height:1.35}
+#side{z-index:5;position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));font-size:17px;line-height:1.35}
 #side .card{text-align:left}
-#msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
-#msg .card{padding:22px 34px;font-size:20px;max-width:min(520px,90vw)}#msg h1{margin:0 0 6px;font-size:44px}
+#msg{z-index:10;position:fixed;inset:0;display:flex;align-items:safe center;justify-content:center;overflow:auto;padding:80px 10px 10px;box-sizing:border-box}
+#msg .card{padding:16px 26px;font-size:18px;max-width:min(520px,92vw)}#msg h1{margin:0 0 6px;font-size:38px}
 </style></head><body>
 <div id="hud">
  <div class="card" id="blue"><b id="sb">0</b><span id="hb">You (blue) · hub</span></div>
  <div class="card" id="mid"><b id="tm">0:20</b><span id="ph">Autonomous</span></div>
  <div class="card" id="red"><b id="sr">0</b><span id="hr">Opponent (red) · hub</span></div>
 </div>
-<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div style="color:var(--muted)">W/S drive · A/D turn · Q/E strafe<br>Space shoot (passes when your hub is off) · F pass anytime · C climb L1 near tower · V camera</div></div></div>
-<div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<br><br><b style="display:inline;font-size:26px">Press Enter to start</b></div></div>
+<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot (passes when your hub is off) · F pass anytime · C climb L1 near tower · V camera</div></div></div>
+<div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub (passes to your side when it’s off)<br>F: pass to your side anytime<br>C: climb to Level 1 near your tower<br>V: switch camera</div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const G=9.8,L=16.46,W=8.23,HX=4.2,HY=1.83,TOW={x:-7.6,z:-1.2};
@@ -123,6 +123,7 @@ const K={};addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='Enter')go=tru
 addEventListener('keyup',e=>K[e.code]=0);
 let go=false,t=0,camMode=0,score={me:0,opp:0},oppFuel=0,autoMe=0,autoOpp=0,first='opp',shotT=0,done=false,oppAcc=0;
 const $=id=>document.getElementById(id);
+$('go').onclick=()=>{go=true;$('go').blur()};
 function active(side){if(t<30||t>=130)return true;const k=Math.floor((t-30)/25);const inact=(k%2===0)?first:(first==='me'?'opp':'me');return side!==inact}
 function climb(){if(!go||done)return;if(R.climbed){R.climbed=false;return}
  if(Math.hypot(R.x-TOW.x,R.z-TOW.z)<2){R.climbed=true;R.x=TOW.x+.9;R.z=TOW.z;R.h=Math.PI;}}
@@ -155,8 +156,8 @@ function update(dt){
  if(prev<20&&t>=20){autoMe=score.me;autoOpp=Math.round(oppFuel);first=autoMe>autoOpp?'me':'opp'}
  if(t>=160){end();return}
  // drive
- if(!R.climbed){R.h+=((K.KeyD?1:0)-(K.KeyA?1:0))*3*dt;
-  const f=(K.KeyW?1:0)-(K.KeyS?1:0),s=(K.KeyE?1:0)-(K.KeyQ?1:0),sp=4;
+ if(!R.climbed){R.h+=((K.KeyL?1:0)-(K.KeyJ?1:0))*3*dt;
+  const f=(K.KeyW?1:0)-(K.KeyS?1:0),s=(K.KeyD?1:0)-(K.KeyA?1:0),sp=4;
   R.x+=(Math.cos(R.h)*f-Math.sin(R.h)*s)*sp*dt;R.z+=(Math.sin(R.h)*f+Math.cos(R.h)*s)*sp*dt;
   R.x=Math.max(-L/2+.45,Math.min(L/2-.45,R.x));R.z=Math.max(-W/2+.45,Math.min(W/2-.45,R.z));
   for(const k of ['me','opp']){const dx=R.x-hubs[k].x,dz=R.z,d=Math.hypot(dx,dz);if(d<.95){R.x=hubs[k].x+dx/d*.95;R.z=dz/d*.95}}
