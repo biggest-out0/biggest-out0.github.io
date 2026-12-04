@@ -52,7 +52,10 @@ body.touch #side .card>div:last-child{display:none}
 <button class="act" id="btnView" style="right:94px;bottom:170px">View</button>
 </div>
 <button class="btn" id="gear">Settings</button>
-<div id="settings"><div class="card"><h2>Settings</h2><b>Drive mode</b>
+<div id="settings"><div class="card"><h2>Settings</h2><b>Drivetrain</b>
+<div class="seg"><button id="dtSwerve">Swerve</button><button id="dtMecanum">Mecanum</button><button id="dtTank">Tank</button></div>
+<div id="dtHelp" style="color:var(--muted)"></div>
+<div style="margin-top:10px"></div><b>Drive mode</b>
 <div class="seg"><button id="modeRobot">Robot-centric</button><button id="modeField">Field-centric</button></div>
 <div id="modeHelp" style="color:var(--muted)"></div>
 <div style="margin-top:10px"><b>Touch controls</b></div>
@@ -396,8 +399,46 @@ function updateAiBot(dt){
 const keys={};
 let fieldCentric=false,settingsOpen=false,touchControls=matchMedia('(pointer: coarse)').matches;
 const touch={f:0,s:0,turn:0};
+const DRIVETRAINS={
+  swerve:{speed:4,accel:16,turn:3.2},
+  mecanum:{speed:3.4,accel:7,turn:3,strafe:.85},
+  tank:{speed:3.6,accel:6,turn:3.4}
+};
+let drivetrain='swerve';
+const velocity={x:0,z:0,fwd:0};
+try{const savedDrivetrain=localStorage.getItem('drivetrain');if(DRIVETRAINS[savedDrivetrain])drivetrain=savedDrivetrain}catch(e){}
 try{const saved=localStorage.getItem('touchControls');if(saved!==null)touchControls=saved==='1'}catch(e){}
 try{fieldCentric=localStorage.getItem('fieldCentric')==='1'}catch(e){}
+const clamp1=v=>Math.max(-1,Math.min(1,v));
+const fieldMode=()=>fieldCentric&&drivetrain!=='tank';
+function driveRobot(dt){
+  const spec=DRIVETRAINS[drivetrain];
+  const fwd=clamp1((keys.KeyW?1:0)-(keys.KeyS?1:0)+touch.f);
+  const side=clamp1((keys.KeyD?1:0)-(keys.KeyA?1:0)+touch.s);
+  const turnInput=(keys.KeyL?1:0)-(keys.KeyJ?1:0)+touch.turn;
+  player.h+=clamp1(turnInput+(drivetrain==='tank'?side:0))*spec.turn*dt;
+  const step=spec.accel*dt;
+  const approach=(current,target)=>current+Math.max(-step,Math.min(step,target-current));
+  if(drivetrain==='tank'){
+    velocity.fwd=approach(velocity.fwd,fwd*spec.speed);
+    velocity.x=Math.cos(player.h)*velocity.fwd;
+    velocity.z=Math.sin(player.h)*velocity.fwd;
+  }else{
+    const sideInput=side*(spec.strafe||1);
+    let wantX,wantZ;
+    if(fieldMode()){wantX=fwd;wantZ=sideInput}
+    else{
+      wantX=Math.cos(player.h)*fwd-Math.sin(player.h)*sideInput;
+      wantZ=Math.sin(player.h)*fwd+Math.cos(player.h)*sideInput;
+    }
+    const mag=Math.hypot(wantX,wantZ);
+    if(mag>1){wantX/=mag;wantZ/=mag}
+    velocity.x=approach(velocity.x,wantX*spec.speed);
+    velocity.z=approach(velocity.z,wantZ*spec.speed);
+  }
+  player.x+=velocity.x*dt;
+  player.z+=velocity.z*dt;
+}
 function setupTouch(){
   const stick=(id,onMove)=>{
     const base=byId(id),knob=base.firstElementChild,radius=45;
@@ -433,6 +474,12 @@ function setupSettings(){
   const refresh=()=>{
     byId('modeRobot').className=fieldCentric?'':'sel';
     byId('modeField').className=fieldCentric?'sel':'';
+    ['swerve','mecanum','tank'].forEach(id=>{byId('dt'+id[0].toUpperCase()+id.slice(1)).className=drivetrain===id?'sel':''});
+    byId('dtHelp').textContent={
+      swerve:'Swerve: fastest and most agile. Drives in any direction at full speed while turning, and stops quickly.',
+      mecanum:'Mecanum: moves in any direction, but is slower, strafes at about 85% speed, and takes longer to speed up and stop.',
+      tank:'Tank: W/S drive forward and back, and J/L (or A/D) turn. It can’t strafe, and field-centric mode doesn’t apply.'
+    }[drivetrain];
     byId('touchOn').className=touchControls?'sel':'';
     byId('touchOff').className=touchControls?'':'sel';
     document.body.classList.toggle('touch',touchControls);
@@ -446,6 +493,10 @@ function setupSettings(){
   byId('modeField').onclick=()=>setMode(true);
   byId('openSettings').onclick=()=>setOpen(true);
   byId('gear').onclick=()=>setOpen(true);
+  const setDrivetrain=id=>{drivetrain=id;velocity.x=velocity.z=velocity.fwd=0;try{localStorage.setItem('drivetrain',id)}catch(e){}refresh();document.activeElement.blur()};
+  byId('dtSwerve').onclick=()=>setDrivetrain('swerve');
+  byId('dtMecanum').onclick=()=>setDrivetrain('mecanum');
+  byId('dtTank').onclick=()=>setDrivetrain('tank');
   const setTouch=value=>{touchControls=value;try{localStorage.setItem('touchControls',value?'1':'0')}catch(e){}refresh();document.activeElement.blur()};
   byId('touchOn').onclick=()=>setTouch(true);
   byId('touchOff').onclick=()=>setTouch(false);
@@ -599,10 +650,10 @@ function updateMatch(dt){
   }
   // drive
    if(!player.climbed){
-    player.h+=Math.max(-1,Math.min(1,(keys.KeyL?1:0)-(keys.KeyJ?1:0)+touch.turn))*3*dt;
-     const f=Math.max(-1,Math.min(1,(keys.KeyW?1:0)-(keys.KeyS?1:0)+touch.f)),s=Math.max(-1,Math.min(1,(keys.KeyD?1:0)-(keys.KeyA?1:0)+touch.s)),sp=4;
-     player.x+=(fieldCentric?f:Math.cos(player.h)*f-Math.sin(player.h)*s)*sp*dt;
-    player.z+=(fieldCentric?s:Math.sin(player.h)*f+Math.cos(player.h)*s)*sp*dt;
+    driveRobot(dt);
+     
+     
+    
      player.x=Math.max(-FIELD_LENGTH/2+.45,Math.min(FIELD_LENGTH/2-.45,player.x));
     player.z=Math.max(-FIELD_WIDTH/2+.45,Math.min(FIELD_WIDTH/2-.45,player.z));
      for(const k of ['me','opp']){
@@ -667,9 +718,9 @@ function updateMatch(dt){
 }
 function updateCamera(){
    const fx=Math.cos(player.h),fz=Math.sin(player.h);
-   const tp=cameraMode?new THREE.Vector3(0,12.5,8):fieldCentric?new THREE.Vector3(player.x-4.2,3.4,player.z*.6):new THREE.Vector3(player.x-fx*3.4,2.6,player.z-fz*3.4);
+   const tp=cameraMode?new THREE.Vector3(0,12.5,8):fieldMode()?new THREE.Vector3(player.x-4.2,3.4,player.z*.6):new THREE.Vector3(player.x-fx*3.4,2.6,player.z-fz*3.4);
    camera.position.lerp(tp,.12);
-  camera.lookAt(cameraMode?new THREE.Vector3(0,0,0):fieldCentric?new THREE.Vector3(player.x+1.5,.6,player.z):new THREE.Vector3(player.x+fx*1.5,.6,player.z+fz*1.5))
+  camera.lookAt(cameraMode?new THREE.Vector3(0,0,0):fieldMode()?new THREE.Vector3(player.x+1.5,.6,player.z):new THREE.Vector3(player.x+fx*1.5,.6,player.z+fz*1.5))
 }
 let last=performance.now();
 (function loop(n){
