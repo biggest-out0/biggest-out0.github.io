@@ -158,11 +158,11 @@ function showScorePopup(k,on){
 const hubs={};
 [[-1,0x1f6feb,'me'],[1,0xd33a3a,'opp']].forEach(([s,c,k])=>{
    addBox(1.2,1.1,1.2,makeMaterial(c),s*HUB_X,.55,0);
-   const f=new THREE.Mesh(new THREE.CylinderGeometry(.62,.42,.55,24,1,true),makeMaterial(0x888888,{emissive:c,emissiveIntensity:.9,side:THREE.DoubleSide}));
-   f.position.set(s*HUB_X,HUB_OPENING_HEIGHT-.2,0);
+   const f=new THREE.Mesh(new THREE.CylinderGeometry(.62,.45,.73,24,1,true),makeMaterial(0x888888,{emissive:c,emissiveIntensity:.9,side:THREE.DoubleSide}));
+   f.position.set(s*HUB_X,1.1+.73/2,0);
   scene.add(f);
-   addBox(.1,.7,.1,makeMaterial(0x333333),s*HUB_X,1.45,0);
-  addBox(.3,.3,.7,makeMaterial(0x333333),s*HUB_X+s*.75,.3,0);
+   
+  addBox(.3,.3,.7,makeMaterial(0x333333),s*HUB_X-s*.75,.3,0);
   const label=createLabel();
   label.sp.position.set(s*HUB_X,2.8,0);
   scene.add(label.sp);
@@ -491,8 +491,8 @@ function toggleClimb(){
   }
 
 }
-function ejectFromHubBack(side,ball){
-  const d=side==='me'?-1:1;
+function ejectFromHubFront(side,ball){
+  const d=side==='me'?1:-1;
   ball.v.set(d*(1+Math.random()),0,(Math.random()-.5)*3);
   ball.m.position.set(hubs[side].x+d*.95,.3,(Math.random()-.5)*.5);
 
@@ -550,7 +550,7 @@ function updateFuel(dt){
           k==='me'?playerFuelScore++:aiFuelScore++
         }
         showScorePopup(k,on);
-        ejectFromHubBack(k,ball);
+        ejectFromHubFront(k,ball);
         continue
       }
       if(p.y<1.1&&Math.abs(dx)<.68&&Math.abs(p.z)<.68){
