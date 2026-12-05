@@ -35,6 +35,7 @@ body.touch #gear{bottom:auto;top:calc(80px + env(safe-area-inset-top,0px))}
 body.touch #side{bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 body.touch #side .card>div:last-child{display:none}
 @media (max-width:560px){#hud{gap:6px;padding:6px}.card{min-width:0;padding:4px 10px}.card b{font-size:26px}#mid b{font-size:30px}.card span{font-size:13px;display:block;max-width:96px;line-height:1.05}}
+#fps{z-index:5;position:fixed;left:10px;top:calc(84px + env(safe-area-inset-top,0px));min-width:0;padding:2px 10px;font-size:18px;font-weight:700;pointer-events:none}
 </style></head><body>
 <div id="hud">
  <div class="card" id="blue"><b id="sb">0</b><span id="hb">You (blue) · hub</span></div>
@@ -43,6 +44,7 @@ body.touch #side .card>div:last-child{display:none}
 </div>
 <div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div id="shooterInfo">Shooter 0 / 0 RPM</div><div id="regInfo" style="color:var(--muted);font-size:15px"></div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot · C climb L1 near tower · V camera · Esc settings</div></div></div>
 <div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub<br>C: climb to Level 1 near your tower<br>V: switch camera<br>Scoring: fuel only counts when it goes into the hub from behind it, on the side facing your alliance wall. Shots from the front don’t count.<br>Esc: settings (robot-centric or field-centric drive)<span class="onlytouch"><br>Touch: left stick moves, right stick turns. Use the Fire, Climb and View buttons.</span></div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div></div>
+<div class="card" id="fps">-- FPS</div>
 <div id="touch">
 <div class="stick" id="stickMove"><i></i></div>
 <div class="stick" id="stickTurn"><i></i></div>
@@ -59,15 +61,30 @@ body.touch #side .card>div:last-child{display:none}
 <div id="modeHelp" style="color:var(--muted)"></div>
 <div style="margin-top:10px"><b>Touch controls</b></div>
 <div class="seg"><button id="touchOn">On</button><button id="touchOff">Off</button></div>
-<div style="margin-top:10px"><b>Shooter tuning table</b></div>
-<div id="tuningTable" style="color:var(--muted);font-size:15px;max-height:170px;overflow:auto"></div>
+<div style="margin-top:10px"><b>Graphics</b></div>
+<div class="seg"><button id="gfxHigh">High</button><button id="gfxMedium">Medium</button><button id="gfxLow">Low</button></div>
+<div id="gfxHelp" style="color:var(--muted)"></div>
+<div style="margin-top:10px"><b>Frame rate limit:</b> <span id="fpsLabel"></span></div>
+<input type="range" id="fpsSlider" min="30" max="250" step="10" style="width:100%;accent-color:var(--blue)">
+<div style="color:var(--muted);font-size:15px">Drag right for a higher limit; the far right is unlimited. Your display’s refresh rate is the real maximum.</div>
+<div style="margin-top:10px"><b>FPS counter</b></div>
+<div class="seg"><button id="fpsOn">On</button><button id="fpsOff">Off</button></div>
 <div style="margin-top:14px"><button class="btn prim" id="closeSettings">Close</button></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 
 const GRAVITY=9.8,FIELD_LENGTH=16.46,FIELD_WIDTH=8.23,HUB_X=4.2,HUB_OPENING_HEIGHT=1.83,BLUE_TOWER={x:-7.6,z:-1.2};
 const prefersDark=matchMedia('(prefers-color-scheme: dark)').matches;
-const renderer=new THREE.WebGLRenderer({antialias:true});
+// graphics quality presets (anti-aliasing can only change on page load)
+const GRAPHICS={
+  low:{pixelRatio:()=>Math.min(devicePixelRatio,1)*.8,shadows:false,softShadows:false,shadowMapSize:1024,fuelSegments:[6,4],antialias:false},
+  medium:{pixelRatio:()=>Math.min(devicePixelRatio,2),shadows:true,softShadows:false,shadowMapSize:2048,fuelSegments:[10,8],antialias:true},
+  high:{pixelRatio:()=>Math.min(devicePixelRatio,3),shadows:true,softShadows:true,shadowMapSize:4096,fuelSegments:[24,16],antialias:true}
+};
+let graphicsQuality='medium';
+try{const savedGraphics=localStorage.getItem('graphics');if(GRAPHICS[savedGraphics])graphicsQuality=savedGraphics}catch(e){}
+const runningAntialias=GRAPHICS[graphicsQuality].antialias;
+const renderer=new THREE.WebGLRenderer({antialias:GRAPHICS[graphicsQuality].antialias});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
@@ -92,6 +109,32 @@ const addBox=(w,h,d,m,x,y,z)=>{
 };
 
 // field
+// REBUILT BUMP and TRENCH (2026 game manual, sections 5.5 and 5.6), in meters
+const HUB_HALF_WIDTH=.6;
+const BUMP={width:1.854,depth:1.128,height:.1654};      // 73.0 x 44.4 x 6.513 in, two 15-degree ramps meeting at a ridge
+const TRENCH={width:1.668,depth:1.194,height:1.022,openingWidth:1.279,openingHeight:.565};  // 65.65 x 47.0 x 40.25 in, 50.34 x 22.25 in opening
+function createBump(x,side,color){
+  const half=BUMP.depth/2;
+  const profile=new THREE.Shape();
+  profile.moveTo(-half,0);
+  profile.lineTo(0,BUMP.height);
+  profile.lineTo(half,0);
+  profile.lineTo(-half,0);
+  const geometry=new THREE.ExtrudeGeometry(profile,{depth:BUMP.width,bevelEnabled:false});
+  geometry.translate(0,0,-BUMP.width/2);
+  const ramps=new THREE.Mesh(geometry,makeMaterial(color,{roughness:.95}));
+  ramps.position.set(x,0,side*(HUB_HALF_WIDTH+BUMP.width/2));
+  ramps.castShadow=ramps.receiveShadow=true;
+  scene.add(ramps);
+}
+function createTrench(x,side){
+  const frame=makeMaterial(0x2b333d),arm=makeMaterial(0x3a424d);
+  const centerZ=side*(HUB_HALF_WIDTH+BUMP.width+TRENCH.width/2);
+  const postWidth=(TRENCH.width-TRENCH.openingWidth)/2;
+  [-1,1].forEach(q=>addBox(TRENCH.depth,TRENCH.height,postWidth,frame,x,TRENCH.height/2,centerZ+q*(TRENCH.openingWidth/2+postWidth/2)));
+  const armHeight=TRENCH.height-TRENCH.openingHeight;
+  addBox(TRENCH.depth,armHeight,TRENCH.openingWidth,arm,x,TRENCH.openingHeight+armHeight/2,centerZ);
+}
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(FIELD_LENGTH,FIELD_WIDTH),makeMaterial(0x6b7078));
 floor.rotation.x=-Math.PI/2;
 floor.receiveShadow=true;
@@ -110,10 +153,8 @@ addBox(.06,.012,FIELD_WIDTH,makeMaterial(0xffffff),0,.01,0);
    addBox(.1,1,FIELD_WIDTH,makeMaterial(c,{transparent:true,opacity:.55}),s*(FIELD_LENGTH/2+.05),.5,0);
    // bumps + trenches flanking hub
    [-1,1].forEach(q=>{
-    addBox(1.85,.17,1.1,makeMaterial(0x3a424d),s*HUB_X,.085,q*1.9);
-     addBox(1.2,.05,.6,makeMaterial(0x2b333d),s*HUB_X,.56,q*3.75);
-    addBox(.08,.56,.08,wm,s*HUB_X-.6,.28,q*3.75);
-    addBox(.08,.56,.08,wm,s*HUB_X+.6,.28,q*3.75)
+    createBump(s*HUB_X,q,c);
+    createTrench(s*HUB_X,q)
   });
 
 });
@@ -497,6 +538,8 @@ const DRIVETRAINS={
 };
 let drivetrain='swerve';
 const velocity={x:0,z:0,fwd:0};
+let fpsLimit=Infinity,showFps=true;
+try{const savedLimit=Number(localStorage.getItem('fpsLimit'));if(savedLimit>=30&&savedLimit<250)fpsLimit=savedLimit;const savedShow=localStorage.getItem('showFps');if(savedShow!==null)showFps=savedShow==='1'}catch(e){}
 try{const savedDrivetrain=localStorage.getItem('drivetrain');if(DRIVETRAINS[savedDrivetrain])drivetrain=savedDrivetrain}catch(e){}
 try{const saved=localStorage.getItem('touchControls');if(saved!==null)touchControls=saved==='1'}catch(e){}
 try{fieldCentric=localStorage.getItem('fieldCentric')==='1'}catch(e){}
@@ -559,6 +602,22 @@ function setupTouch(){
   byId('btnClimb').onpointerdown=toggleClimb;
   byId('btnView').onpointerdown=()=>{cameraMode^=1};
 }
+function applyGraphics(){
+  const q=GRAPHICS[graphicsQuality];
+  renderer.setPixelRatio(q.pixelRatio());
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.type=q.softShadows?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
+  sun.castShadow=q.shadows;
+  if(sun.shadow.mapSize.x!==q.shadowMapSize){
+    sun.shadow.mapSize.set(q.shadowMapSize,q.shadowMapSize);
+    if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+  }
+  const oldGeometry=fuelBalls[0].m.geometry;
+  const newGeometry=new THREE.SphereGeometry(.075,q.fuelSegments[0],q.fuelSegments[1]);
+  fuelBalls.forEach(ball=>{ball.m.geometry=newGeometry});
+  if(oldGeometry&&oldGeometry.dispose)oldGeometry.dispose();
+  scene.traverse(object=>{if(object.material)object.material.needsUpdate=true});
+}
 function setupSettings(){
   const panel=byId('settings');
   const refresh=()=>{
@@ -570,6 +629,17 @@ function setupSettings(){
       mecanum:'Mecanum: moves in any direction, but is slower, strafes at about 85% speed, and takes longer to speed up and stop.',
       tank:'Tank: W/S drive forward and back, and J/L (or A/D) turn. It can’t strafe, and field-centric mode doesn’t apply.'
     }[drivetrain];
+    ['High','Medium','Low'].forEach(name=>{byId('gfx'+name).className=graphicsQuality===name.toLowerCase()?'sel':''});
+    byId('gfxHelp').textContent={
+      high:'High: sharpest image, soft high-resolution shadows and smoother fuel. Needs a stronger device.',
+      medium:'Medium: the default look.',
+      low:'Low: lower resolution, no shadows and simpler fuel. Runs smoothly on phones and older computers.'
+    }[graphicsQuality]+(GRAPHICS[graphicsQuality].antialias!==runningAntialias?' Edge smoothing changes after you reload the page.':'');
+    byId('fpsLabel').textContent=fpsLimit===Infinity?'Unlimited':fpsLimit+' FPS';
+    byId('fpsSlider').value=fpsLimit===Infinity?250:fpsLimit;
+    byId('fpsOn').className=showFps?'sel':'';
+    byId('fpsOff').className=showFps?'':'sel';
+    byId('fps').style.display=showFps?'block':'none';
     byId('touchOn').className=touchControls?'sel':'';
     byId('touchOff').className=touchControls?'':'sel';
     document.body.classList.toggle('touch',touchControls);
@@ -587,6 +657,14 @@ function setupSettings(){
   byId('dtSwerve').onclick=()=>setDrivetrain('swerve');
   byId('dtMecanum').onclick=()=>setDrivetrain('mecanum');
   byId('dtTank').onclick=()=>setDrivetrain('tank');
+  const setGraphics=id=>{graphicsQuality=id;try{localStorage.setItem('graphics',id)}catch(e){}applyGraphics();refresh();document.activeElement.blur()};
+  byId('gfxHigh').onclick=()=>setGraphics('high');
+  byId('gfxMedium').onclick=()=>setGraphics('medium');
+  byId('gfxLow').onclick=()=>setGraphics('low');
+  byId('fpsSlider').oninput=e=>{const value=Number(e.target.value);fpsLimit=value>=250?Infinity:value;try{localStorage.setItem('fpsLimit',String(value))}catch(err){}refresh()};
+  const setShowFps=value=>{showFps=value;try{localStorage.setItem('showFps',value?'1':'0')}catch(err){}refresh();document.activeElement.blur()};
+  byId('fpsOn').onclick=()=>setShowFps(true);
+  byId('fpsOff').onclick=()=>setShowFps(false);
   const setTouch=value=>{touchControls=value;try{localStorage.setItem('touchControls',value?'1':'0')}catch(e){}refresh();document.activeElement.blur()};
   byId('touchOn').onclick=()=>setTouch(true);
   byId('touchOff').onclick=()=>setTouch(false);
@@ -605,11 +683,11 @@ addEventListener('keyup',e=>keys[e.code]=0);
 let matchStarted=false,matchOver=false,matchTime=0,cameraMode=0,shotTimer=0;
 let playerFuelScore=0,aiFuelScore=0,playerAutoScore=0,aiAutoScore=0,firstInactiveSide='opp';
 const byId=id=>document.getElementById(id);
+applyGraphics();
 setupSettings();
 setupTouch();
 const fit=rpmRegression;
 byId('regInfo').textContent='RPM = '+fit.a.toFixed(1)+'\u00b7x + '+fit.b.toFixed(1)+'\u00b7|y| + '+fit.c.toFixed(0)+' (R\u00b2 '+fit.r2.toFixed(3)+')';
-byId('tuningTable').innerHTML='<div>'+byId('regInfo').textContent+'</div><table style="width:100%;text-align:right"><tr><th>x (m)</th><th>y (m)</th><th>tuned RPM</th><th>fit RPM</th></tr>'+TUNED_SHOTS.map(([x,y,rpm])=>'<tr><td>'+x+'</td><td>'+y+'</td><td>'+rpm+'</td><td>'+Math.round(fit.a*x+fit.b*Math.abs(y)+fit.c)+'</td></tr>').join('')+'</table>';
 byId('go').onclick=()=>{
   matchStarted=true;
   byId('go').blur()
@@ -822,11 +900,23 @@ function updateCamera(){
    camera.position.lerp(tp,.12);
   camera.lookAt(cameraMode?new THREE.Vector3(0,0,0):fieldMode()?new THREE.Vector3(player.x+1.5,.6,player.z):new THREE.Vector3(player.x+fx*1.5,.6,player.z+fz*1.5))
 }
+let fpsFrames=0,fpsStamp=0;
+function countFrame(now){
+  fpsFrames++;
+  if(!fpsStamp)fpsStamp=now;
+  if(now-fpsStamp>=500){
+    byId('fps').textContent=Math.round(fpsFrames*1000/(now-fpsStamp))+' FPS';
+    fpsFrames=0;
+    fpsStamp=now;
+  }
+}
 let last=performance.now();
 (function loop(n){
   requestAnimationFrame(loop);
-  const dt=Math.min(.033,(n-last)/1000);
-  last=n;
+if(fpsLimit<Infinity&&n-last<1000/fpsLimit-1)return;
+const dt=Math.min(.033,(n-last)/1000);
+last=n;
+countFrame(n);
    if(matchStarted&&!matchOver)byId('msg').style.display='none';
   updateMatch(dt);
   updateCamera();
