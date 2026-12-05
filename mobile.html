@@ -41,8 +41,8 @@ body.touch #side .card>div:last-child{display:none}
  <div class="card" id="mid"><b id="tm">0:20</b><span id="ph">Autonomous</span></div>
  <div class="card" id="red"><b id="sr">0</b><span id="hr">Opponent (red) · hub</span></div>
 </div>
-<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div id="shooterInfo">Shooter 0 / 0 RPM</div><div id="regInfo" style="color:var(--muted);font-size:15px"></div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot (passes when your hub is off or you’re in front of it) · C climb L1 near tower · V camera · Esc settings</div></div></div>
-<div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub (passes to your side when it’s off or you’re in front of it)<br>C: climb to Level 1 near your tower<br>V: switch camera<br>Scoring: fuel only counts when it goes into the hub from behind it, on the side facing your alliance wall. Shots from the front don’t count.<br>Esc: settings (robot-centric or field-centric drive)<span class="onlytouch"><br>Touch: left stick moves, right stick turns. Use the Fire, Climb and View buttons.</span></div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div></div>
+<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div id="shooterInfo">Shooter 0 / 0 RPM</div><div id="regInfo" style="color:var(--muted);font-size:15px"></div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot · C climb L1 near tower · V camera · Esc settings</div></div></div>
+<div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub<br>C: climb to Level 1 near your tower<br>V: switch camera<br>Scoring: fuel only counts when it goes into the hub from behind it, on the side facing your alliance wall. Shots from the front don’t count.<br>Esc: settings (robot-centric or field-centric drive)<span class="onlytouch"><br>Touch: left stick moves, right stick turns. Use the Fire, Climb and View buttons.</span></div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div></div>
 <div id="touch">
 <div class="stick" id="stickMove"><i></i></div>
 <div class="stick" id="stickTurn"><i></i></div>
@@ -774,7 +774,7 @@ function updateMatch(dt){
    shotTimer+=dt;
 updatePlayerShooter(dt);
   if(keys.Space&&!player.climbed&&shotTimer>.125){
-    if(canScoreFromHere()){shotTimer=0;shootAtHub()}else{shotTimer=0;passToOwnSide()}
+    if(inShootingZone()){shotTimer=0;shootAtHub()}else{shotTimer=0;passToOwnSide()}
   }
   updateFuel(dt);
   for(let i=scorePopups.length-1;i>=0;i--){
