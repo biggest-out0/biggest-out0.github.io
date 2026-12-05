@@ -41,13 +41,12 @@ body.touch #side .card>div:last-child{display:none}
  <div class="card" id="mid"><b id="tm">0:20</b><span id="ph">Autonomous</span></div>
  <div class="card" id="red"><b id="sr">0</b><span id="hr">Opponent (red) · hub</span></div>
 </div>
-<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div id="shooterInfo">Shooter 0 / 0 RPM</div><div id="regInfo" style="color:var(--muted);font-size:15px"></div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot (passes when your hub is off or you’re in front of it) · F pass anytime · C climb L1 near tower · V camera · Esc settings</div></div></div>
-<div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub (passes to your side when it’s off or you’re in front of it)<br>F: pass to your side anytime<br>C: climb to Level 1 near your tower<br>V: switch camera<br>Scoring: fuel only counts when it goes into the hub from behind it, on the side facing your alliance wall. Shots from the front don’t count.<br>Esc: settings (robot-centric or field-centric drive)<span class="onlytouch"><br>Touch: left stick moves, right stick turns. Use the Fire, Pass, Climb and View buttons.</span></div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div></div>
+<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div id="shooterInfo">Shooter 0 / 0 RPM</div><div id="regInfo" style="color:var(--muted);font-size:15px"></div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot (passes when your hub is off or you’re in front of it) · C climb L1 near tower · V camera · Esc settings</div></div></div>
+<div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub (passes to your side when it’s off or you’re in front of it)<br>C: climb to Level 1 near your tower<br>V: switch camera<br>Scoring: fuel only counts when it goes into the hub from behind it, on the side facing your alliance wall. Shots from the front don’t count.<br>Esc: settings (robot-centric or field-centric drive)<span class="onlytouch"><br>Touch: left stick moves, right stick turns. Use the Fire, Climb and View buttons.</span></div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div></div>
 <div id="touch">
 <div class="stick" id="stickMove"><i></i></div>
 <div class="stick" id="stickTurn"><i></i></div>
 <button class="act" id="btnFire" style="right:164px;bottom:24px;width:90px;height:90px">Fire</button>
-<button class="act" id="btnPass" style="right:170px;bottom:126px">Pass</button>
 <button class="act" id="btnClimb" style="right:20px;bottom:170px">Climb</button>
 <button class="act" id="btnView" style="right:94px;bottom:170px">View</button>
 </div>
@@ -60,6 +59,8 @@ body.touch #side .card>div:last-child{display:none}
 <div id="modeHelp" style="color:var(--muted)"></div>
 <div style="margin-top:10px"><b>Touch controls</b></div>
 <div class="seg"><button id="touchOn">On</button><button id="touchOff">Off</button></div>
+<div style="margin-top:10px"><b>Shooter tuning table</b></div>
+<div id="tuningTable" style="color:var(--muted);font-size:15px;max-height:170px;overflow:auto"></div>
 <div style="margin-top:14px"><button class="btn prim" id="closeSettings">Close</button></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -158,8 +159,9 @@ function showScorePopup(k,on){
 }
 
 // hubs
-const NET_OFFSET=1.5,NET_HALF_WIDTH=1.1,NET_HEIGHT=2.3;
+const NET_OFFSET=.62,NET_HALF_WIDTH=.62,NET_BOTTOM=1.1,NET_HEIGHT=2.6;
 function createNet(x){
+  const netHeight=NET_HEIGHT-NET_BOTTOM,centerY=(NET_HEIGHT+NET_BOTTOM)/2;
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=64;
   const g=canvas.getContext('2d');
@@ -168,14 +170,14 @@ function createNet(x){
   g.strokeRect(0,0,64,64);
   const texture=new THREE.CanvasTexture(canvas);
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-  texture.repeat.set(NET_HALF_WIDTH*2*5,NET_HEIGHT*5);
-  const net=new THREE.Mesh(new THREE.PlaneGeometry(NET_HALF_WIDTH*2,NET_HEIGHT),new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
+  texture.repeat.set(NET_HALF_WIDTH*2*5,netHeight*5);
+  const net=new THREE.Mesh(new THREE.PlaneGeometry(NET_HALF_WIDTH*2,netHeight),new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
   net.rotation.y=Math.PI/2;
-  net.position.set(x,NET_HEIGHT/2,0);
+  net.position.set(x,centerY,0);
   scene.add(net);
   const postMaterial=makeMaterial(0x333333);
-  [-1,1].forEach(q=>addBox(.07,NET_HEIGHT,.07,postMaterial,x,NET_HEIGHT/2,q*NET_HALF_WIDTH));
-  addBox(.07,.07,NET_HALF_WIDTH*2,postMaterial,x,NET_HEIGHT,0);
+  [-1,1].forEach(q=>addBox(.06,netHeight,.06,postMaterial,x,centerY,q*NET_HALF_WIDTH));
+  addBox(.06,.06,NET_HALF_WIDTH*2,postMaterial,x,NET_HEIGHT,0);
 }
 const hubs={};
 [[-1,0x1f6feb,'me'],[1,0xd33a3a,'opp']].forEach(([s,c,k])=>{
@@ -274,33 +276,56 @@ for(let i=8;i<16;i++){
   scene.remove(fuelBalls[i].m)
 }
 // shooter model: linear regression (distance -> RPM) + flywheel PID
-const SHOT_ANGLE=1.08,SPEED_PER_RPM=.0021,RPM_PER_VOLT=480,FLYWHEEL_TAU=.55,SHOT_RPM_DROP=110,READY_TOLERANCE=70;
-const PID_GAINS={kP:.004,kI:.003,kD:.00015,kF:.0019};
+const SHOT_ANGLE=1.08,SPEED_PER_RPM=.0021,RPM_PER_VOLT=480,FLYWHEEL_TAU=.12,SHOT_RPM_DROP=110,READY_TOLERANCE=70;
+const PID_GAINS={kP:.004,kI:.003,kD:.00005,kF:.0019};
 function requiredExitSpeed(distance){
   const heightGain=HUB_OPENING_HEIGHT+.1-.6;
   const denominator=2*Math.cos(SHOT_ANGLE)**2*(distance*Math.tan(SHOT_ANGLE)-heightGain);
   return Math.sqrt(GRAVITY*distance*distance/denominator);
 }
-function fitLine(points){
-  const n=points.length;
-  let sumX=0,sumY=0,sumXY=0,sumXX=0;
-  for(const [x,y] of points){sumX+=x;sumY+=y;sumXY+=x*y;sumXX+=x*x}
-  const slope=(n*sumXY-sumX*sumY)/(n*sumXX-sumX*sumX);
-  const intercept=(sumY-slope*sumX)/n;
-  const meanY=sumY/n;
-  let residual=0,total=0;
-  for(const [x,y] of points){residual+=(y-(slope*x+intercept))**2;total+=(y-meanY)**2}
-  return{slope,intercept,r2:1-residual/total};
+// pre-tuned shooter table: odometry x, y (blue-alliance frame, hub at x = -4.2) and the flywheel RPM tuned at that spot
+const TUNED_SHOTS=[
+  [-5.4,0,2813],
+  [-5.4,2.0,2993],
+  [-5.4,-2.0,2984],
+  [-6.2,0,2892],
+  [-6.2,2.4,3277],
+  [-6.2,-2.4,3295],
+  [-6.6,1.4,3145],
+  [-7.0,-1.0,3235],
+  [-7.0,1.0,3237],
+  [-7.7,0,3433],
+  [-7.7,2.4,3678],
+  [-7.7,-2.4,3679]
+];
+function solveLinearSystem(matrix,vector){
+  const n=vector.length,m=matrix.map((row,i)=>[...row,vector[i]]);
+  for(let col=0;col<n;col++){
+    let pivot=col;
+    for(let r=col+1;r<n;r++)if(Math.abs(m[r][col])>Math.abs(m[pivot][col]))pivot=r;
+    [m[col],m[pivot]]=[m[pivot],m[col]];
+    for(let r=col+1;r<n;r++){const f=m[r][col]/m[col][col];for(let k=col;k<=n;k++)m[r][k]-=f*m[col][k]}
+  }
+  const solution=Array(n).fill(0);
+  for(let i=n-1;i>=0;i--){let sum=m[i][n];for(let j=i+1;j<n;j++)sum-=m[i][j]*solution[j];solution[i]=sum/m[i][i]}
+  return solution;
 }
-// "calibration session": noisy measurements of the RPM that hit the hub at each distance
-const rpmRegression=fitLine(Array.from({length:9},(_,i)=>{
-  const distance=1.8+i*.425;
-  return[distance,requiredExitSpeed(distance)/SPEED_PER_RPM+(Math.random()-.5)*60];
-}));
-const rpmForDistance=distance=>rpmRegression.slope*distance+rpmRegression.intercept;
+// multiple linear regression (least squares, normal equations): RPM = a*x + b*|y| + c
+function fitShooterPlane(table){
+  const rows=table.map(([x,y,rpm])=>[x,Math.abs(y),1,rpm]);
+  const ata=[[0,0,0],[0,0,0],[0,0,0]],atb=[0,0,0];
+  for(const r of rows)for(let i=0;i<3;i++){atb[i]+=r[i]*r[3];for(let j=0;j<3;j++)ata[i][j]+=r[i]*r[j]}
+  const [a,b,c]=solveLinearSystem(ata,atb);
+  const mean=rows.reduce((sum,r)=>sum+r[3],0)/rows.length;
+  let residual=0,total=0;
+  for(const r of rows){residual+=(r[3]-(a*r[0]+b*r[1]+c))**2;total+=(r[3]-mean)**2}
+  return{a,b,c,r2:1-residual/total};
+}
+const rpmRegression=fitShooterPlane(TUNED_SHOTS);
+const rpmForPosition=(x,y)=>Math.max(1500,Math.min(5500,rpmRegression.a*x+rpmRegression.b*Math.abs(y)+rpmRegression.c));
 function createShooter(){return{rpm:0,lastRpm:0,target:0,integral:0,ready:false,volts:0}}
-function updateShooter(shooter,dt,spinUp,distance){
-  shooter.target=spinUp?rpmForDistance(distance):0;
+function updateShooter(shooter,dt,spinUp,targetRpm){
+  shooter.target=spinUp?targetRpm:0;
   const error=shooter.target-shooter.rpm;
   shooter.integral=spinUp?(Math.abs(error)<400?Math.max(-1500,Math.min(1500,shooter.integral+error*dt)):shooter.integral*.95):0;
   const derivative=-(shooter.rpm-shooter.lastRpm)/dt;
@@ -313,8 +338,9 @@ function updateShooter(shooter,dt,spinUp,distance){
 }
 const playerShooter=createShooter(),aiShooter=createShooter();
 function distanceToOwnHub(){return Math.hypot(hubs.me.x-player.x,player.z)}
-function canScoreFromHere(){const d=distanceToOwnHub();return isHubActive('me')&&player.x<hubs.me.x&&d>=1.5&&d<=5.8}
-function updatePlayerShooter(dt){updateShooter(playerShooter,dt,!player.climbed&&playerHeld>0&&canScoreFromHere(),distanceToOwnHub())}
+function inShootingZone(){const d=distanceToOwnHub();return player.x<hubs.me.x&&d>=1.5&&d<=5.8}
+function canScoreFromHere(){return isHubActive('me')&&inShootingZone()}
+function updatePlayerShooter(dt){updateShooter(playerShooter,dt,!player.climbed,rpmForPosition(player.x,player.z))}
 function aiShootAtHub(){
   if(aiBot.held<=0)return;const ball=fuelBalls.find(q=>q.state===AI_HELD);
   if(!ball)return;
@@ -447,12 +473,12 @@ tz=Math.sin(robotAngle+around)*1.9;
     }
 
   }
-  updateShooter(aiShooter,dt,hubIsActive&&aiBot.held>0&&aiBot.x>hub.x&&dH>1.5&&dH<5.8,dH);
+  updateShooter(aiShooter,dt,!aiBot.climbed,rpmForPosition(-aiBot.x,aiBot.z));
 if(aim&&aiBot.held>0&&Math.abs(e)<.3){
     aiBot.sT+=dt;
     if(aiBot.sT>.17){
       aiBot.sT=0;
-      aim===1?(aiShooter.ready&&aiShootAtHub()):aiLobToOwnSide()
+      aim===1?aiShootAtHub():aiLobToOwnSide()
     }
 
   }
@@ -530,7 +556,6 @@ function setupTouch(){
     b.onpointerup=b.onpointercancel=()=>{keys[key]=0};
   };
   hold('btnFire','Space');
-  hold('btnPass','KeyF');
   byId('btnClimb').onpointerdown=toggleClimb;
   byId('btnView').onpointerdown=()=>{cameraMode^=1};
 }
@@ -582,7 +607,9 @@ let playerFuelScore=0,aiFuelScore=0,playerAutoScore=0,aiAutoScore=0,firstInactiv
 const byId=id=>document.getElementById(id);
 setupSettings();
 setupTouch();
-byId('regInfo').textContent='RPM = '+rpmRegression.slope.toFixed(1)+' × distance + '+rpmRegression.intercept.toFixed(0)+' (R² '+rpmRegression.r2.toFixed(3)+')';
+const fit=rpmRegression;
+byId('regInfo').textContent='RPM = '+fit.a.toFixed(1)+'\u00b7x + '+fit.b.toFixed(1)+'\u00b7|y| + '+fit.c.toFixed(0)+' (R\u00b2 '+fit.r2.toFixed(3)+')';
+byId('tuningTable').innerHTML='<div>'+byId('regInfo').textContent+'</div><table style="width:100%;text-align:right"><tr><th>x (m)</th><th>y (m)</th><th>tuned RPM</th><th>fit RPM</th></tr>'+TUNED_SHOTS.map(([x,y,rpm])=>'<tr><td>'+x+'</td><td>'+y+'</td><td>'+rpm+'</td><td>'+Math.round(fit.a*x+fit.b*Math.abs(y)+fit.c)+'</td></tr>').join('')+'</table>';
 byId('go').onclick=()=>{
   matchStarted=true;
   byId('go').blur()
@@ -647,7 +674,7 @@ function updateFuel(dt){
     p.addScaledVector(ball.v,dt);
 for(const k of ['me','opp']){
   const netX=hubs[k].x+(k==='me'?1:-1)*NET_OFFSET;
-  if(Math.abs(p.z)<NET_HALF_WIDTH&&p.y<NET_HEIGHT&&(px-netX)*(p.x-netX)<0&&!ball.pass){
+  if(Math.abs(p.z)<NET_HALF_WIDTH&&p.y>NET_BOTTOM&&p.y<NET_HEIGHT&&(px-netX)*(p.x-netX)<0&&!ball.pass){
     p.x=netX+Math.sign(px-netX)*.02;
     ball.v.x*=-.3;
     ball.v.z*=.8;
@@ -747,10 +774,7 @@ function updateMatch(dt){
    shotTimer+=dt;
 updatePlayerShooter(dt);
   if(keys.Space&&!player.climbed&&shotTimer>.125){
-    if(canScoreFromHere()){if(playerShooter.ready){shotTimer=0;shootAtHub()}}else{shotTimer=0;passToOwnSide()}
-  } else if(keys.KeyF&&!player.climbed&&shotTimer>.2){
-    shotTimer=0;
-    passToOwnSide()
+    if(canScoreFromHere()){shotTimer=0;shootAtHub()}else{shotTimer=0;passToOwnSide()}
   }
   updateFuel(dt);
   for(let i=scorePopups.length-1;i>=0;i--){
@@ -779,7 +803,7 @@ updatePlayerShooter(dt);
    hubs.me.mat.emissiveIntensity=playerHubActive?.9:0;
   hubs.opp.mat.emissiveIntensity=aiHubActive?.9:0;
    byId('held').textContent=playerHeld;
-byId('shooterInfo').textContent='Shooter '+Math.round(playerShooter.rpm)+' / '+Math.round(playerShooter.target)+' RPM'+(playerShooter.ready?' · READY':'');
+byId('shooterInfo').textContent='Shooter '+Math.round(playerShooter.rpm)+' / '+Math.round(playerShooter.target)+' RPM';
   for(const k of ['me','opp']){
     const sc=k==='me'?playerFuelScore+(player.climbed&&matchTime>=130?15:0):aiFuelScore+(aiBot.climbed&&matchTime>=130?15:0),l=hubs[k].scoreLabel;
     if(l.last!==sc){
