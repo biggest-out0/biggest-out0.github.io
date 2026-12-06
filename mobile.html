@@ -36,6 +36,7 @@ body.touch #side{bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 body.touch #side .card>div:last-child{display:none}
 @media (max-width:560px){#hud{gap:6px;padding:6px}.card{min-width:0;padding:4px 10px}.card b{font-size:26px}#mid b{font-size:30px}.card span{font-size:13px;display:block;max-width:96px;line-height:1.05}}
 #fps{z-index:5;position:fixed;left:10px;top:calc(84px + env(safe-area-inset-top,0px));min-width:0;padding:2px 10px;font-size:18px;font-weight:700;pointer-events:none}
+#version{z-index:5;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:15px;color:var(--muted);pointer-events:none}
 </style></head><body>
 <div id="hud">
  <div class="card" id="blue"><b id="sb">0</b><span id="hb">You (blue) · hub</span></div>
@@ -43,7 +44,8 @@ body.touch #side .card>div:last-child{display:none}
  <div class="card" id="red"><b id="sr">0</b><span id="hr">Opponent (red) · hub</span></div>
 </div>
 <div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div id="shooterInfo">Shooter 0 / 0 RPM</div><div id="regInfo" style="color:var(--muted);font-size:15px"></div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot · C climb L1 near tower · V camera · Esc settings</div></div></div>
-<div id="msg"><div class="card"><h1>REBUILT</h1>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub<br>C: climb to Level 1 near your tower<br>V: switch camera<br>Scoring: fuel only counts when it goes into the hub from behind it, on the side facing your alliance wall. Shots from the front don’t count.<br>Esc: settings (robot-centric or field-centric drive)<span class="onlytouch"><br>Touch: left stick moves, right stick turns. Use the Fire, Climb and View buttons.</span></div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div></div>
+<div id="msg"><div class="card"><h1>REBUILT</h1><div id="menuVersion" style="color:var(--muted);margin-bottom:6px"></div>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub<br>C: climb to Level 1 near your tower<br>V: switch camera<br>Esc: settings (robot-centric or field-centric drive)<span class="onlytouch"><br>Touch: left stick moves, right stick turns. Use the Fire, Climb and View buttons.</span></div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div></div>
+<div id="version"></div>
 <div class="card" id="fps">-- FPS</div>
 <div id="touch">
 <div class="stick" id="stickMove"><i></i></div>
@@ -53,7 +55,10 @@ body.touch #side .card>div:last-child{display:none}
 <button class="act" id="btnView" style="right:94px;bottom:170px">View</button>
 </div>
 <button class="btn" id="gear">Settings</button>
-<div id="settings"><div class="card"><h2>Settings</h2><b>Drivetrain</b>
+<div id="settings"><div class="card"><h2>Settings</h2><b>Shooter type</b>
+<div class="seg"><button id="shooterStandard">Standard</button><button id="shooterDumper">Dumper</button></div>
+<div id="shooterHelp" style="color:var(--muted)"></div>
+<div style="margin-top:10px"></div><b>Drivetrain</b>
 <div class="seg"><button id="dtSwerve">Swerve</button><button id="dtMecanum">Mecanum</button><button id="dtTank">Tank</button></div>
 <div id="dtHelp" style="color:var(--muted)"></div>
 <div style="margin-top:10px"></div><b>Drive mode</b>
@@ -265,6 +270,26 @@ turret.add(barrel);
 const post=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.25,12),makeMaterial(0x444c58));
 post.position.y=-.1;
 turret.add(post);
+const dumperGroup=new THREE.Group();
+dumperGroup.visible=false;
+playerMesh.add(dumperGroup);
+const drum=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.3,20),makeMaterial(0x1f6feb));
+drum.position.set(-.1,.42,0);
+drum.castShadow=true;
+dumperGroup.add(drum);
+const drumMark=new THREE.Mesh(new THREE.BoxGeometry(.06,.32,.06),makeMaterial(0xffffff));
+drumMark.position.x=.3;
+drum.add(drumMark);
+const shooterBar=new THREE.Mesh(new THREE.BoxGeometry(.22,.2,.84),makeMaterial(0x222831));
+shooterBar.position.set(.34,.5,0);
+shooterBar.castShadow=true;
+dumperGroup.add(shooterBar);
+const hoodPivot=new THREE.Group();
+hoodPivot.position.set(.42,.62,0);
+dumperGroup.add(hoodPivot);
+const hoodPlate=new THREE.Mesh(new THREE.BoxGeometry(.34,.025,.86),makeMaterial(0xe8b400));
+hoodPlate.position.x=.16;
+hoodPivot.add(hoodPlate);
 const player={x:-6.8,z:0,h:0,y:0,climbed:false};
 
 // fuel (ball.state: FREE = on the field, HELD = carried by the player, AI_HELD = carried by the red robot)
@@ -364,6 +389,25 @@ function fitShooterPlane(table){
 }
 const rpmRegression=fitShooterPlane(TUNED_SHOTS);
 const rpmForPosition=(x,y)=>Math.max(1500,Math.min(5500,rpmRegression.a*x+rpmRegression.b*Math.abs(y)+rpmRegression.c));
+// dumper (drum) shooter: pre-tuned RPM and hood angle per field position, same regression on odometry x and |y|
+const DUMPER_TABLE=[
+  [-5.4,0,2569,1.35],
+  [-5.4,2.0,3115,1.267],
+  [-5.4,-2.0,3126,1.267],
+  [-6.2,0,2983,1.3],
+  [-6.2,2.4,3317,1.188],
+  [-6.2,-2.4,3304,1.188],
+  [-6.6,1.4,3176,1.222],
+  [-7.0,-1.0,3237,1.203],
+  [-7.0,1.0,3225,1.203],
+  [-7.7,0,3451,1.15],
+  [-7.7,2.4,3532,1.076],
+  [-7.7,-2.4,3542,1.076]
+];
+const dumperRpmRegression=fitShooterPlane(DUMPER_TABLE.map(([x,y,rpm])=>[x,y,rpm]));
+const dumperHoodRegression=fitShooterPlane(DUMPER_TABLE.map(([x,y,rpm,hoodAngle])=>[x,y,hoodAngle]));
+const dumperRpmForPosition=(x,y)=>Math.max(1500,Math.min(5500,dumperRpmRegression.a*x+dumperRpmRegression.b*Math.abs(y)+dumperRpmRegression.c));
+const dumperHoodForPosition=(x,y)=>Math.max(.9,Math.min(1.35,dumperHoodRegression.a*x+dumperHoodRegression.b*Math.abs(y)+dumperHoodRegression.c));
 function createShooter(){return{rpm:0,lastRpm:0,target:0,integral:0,ready:false,volts:0}}
 function updateShooter(shooter,dt,spinUp,targetRpm){
   shooter.target=spinUp?targetRpm:0;
@@ -381,7 +425,25 @@ const playerShooter=createShooter(),aiShooter=createShooter();
 function distanceToOwnHub(){return Math.hypot(hubs.me.x-player.x,player.z)}
 function inShootingZone(){const d=distanceToOwnHub();return player.x<hubs.me.x&&d>=1.5&&d<=5.8}
 function canScoreFromHere(){return isHubActive('me')&&inShootingZone()}
-function updatePlayerShooter(dt){updateShooter(playerShooter,dt,!player.climbed,rpmForPosition(player.x,player.z))}
+function updatePlayerShooter(dt){
+  const dumper=shooterType==='dumper';
+  const mode=getDumperMode();
+  let targetRpm=dumper?dumperRpmForPosition(player.x,player.z):rpmForPosition(player.x,player.z);
+  hood.target=dumperHoodForPosition(player.x,player.z);
+  if(mode==='pass'){
+    const target=passTarget();
+    const distance=Math.max(.8,Math.hypot(target.x-player.x,target.z-player.z)-MUZZLE_OFFSET);
+    const denominator=2*Math.cos(PASS_PITCH)**2*(distance*Math.tan(PASS_PITCH)+.5);
+    targetRpm=Math.sqrt(GRAVITY*distance*distance/denominator)/SPEED_PER_RPM;
+    hood.target=PASS_PITCH;
+  }
+  updateShooter(playerShooter,dt,!player.climbed,targetRpm);
+  const hoodStep=HOOD_SPEED*dt;
+  hood.angle+=Math.max(-hoodStep,Math.min(hoodStep,hood.target-hood.angle));
+  hoodPivot.rotation.z=hood.angle*.5;
+  volleyTimer=Math.max(0,volleyTimer-dt);
+  if(alignState.firing)drum.rotation.y+=dt*18;
+}
 function aiShootAtHub(){
   if(aiBot.held<=0)return;const ball=fuelBalls.find(q=>q.state===AI_HELD);
   if(!ball)return;
@@ -538,6 +600,16 @@ const DRIVETRAINS={
 };
 let drivetrain='swerve';
 const velocity={x:0,z:0,fwd:0};
+const VERSION='0.0.1',VERSION_LABEL='Alpha v'+VERSION;
+let shooterType='standard';
+try{const savedShooter=localStorage.getItem('shooterType');if(savedShooter==='standard'||savedShooter==='dumper')shooterType=savedShooter}catch(e){}
+// dumper (drum) shooter: auto-align to the hub with a PID, wait until perfectly aligned, then dump several balls at once
+const ALIGN_GAINS={kP:8,kI:2,kD:.04},ALIGN_TOLERANCE=.01,ALIGN_HOLD_TOLERANCE=.03,ALIGN_SETTLE_TIME=.12;
+const DUMP_LANES=4,LANE_SPACING=.2,VOLLEY_INTERVAL=.22,MUZZLE_OFFSET=.4,HOOD_SPEED=3;   // 4 balls wide, ~18 balls per second
+const alignState={integral:0,lastHeading:0,settled:0,error:0,firing:false,mode:null,passSide:1};
+const PASS_PITCH=.9;
+const hood={angle:1.1,target:1.1};
+let volleyTimer=0;
 let fpsLimit=Infinity,showFps=true;
 try{const savedLimit=Number(localStorage.getItem('fpsLimit'));if(savedLimit>=30&&savedLimit<250)fpsLimit=savedLimit;const savedShow=localStorage.getItem('showFps');if(savedShow!==null)showFps=savedShow==='1'}catch(e){}
 try{const savedDrivetrain=localStorage.getItem('drivetrain');if(DRIVETRAINS[savedDrivetrain])drivetrain=savedDrivetrain}catch(e){}
@@ -545,12 +617,79 @@ try{const saved=localStorage.getItem('touchControls');if(saved!==null)touchContr
 try{fieldCentric=localStorage.getItem('fieldCentric')==='1'}catch(e){}
 const clamp1=v=>Math.max(-1,Math.min(1,v));
 const fieldMode=()=>fieldCentric&&drivetrain!=='tank';
+function getDumperMode(){
+  if(shooterType!=='dumper'||!keys.Space||player.climbed)return null;
+  return inShootingZone()?'shoot':'pass';
+}
+function passTarget(){
+  const side=Math.abs(player.z)>.3?Math.sign(player.z):(alignState.passSide||1);
+  alignState.passSide=side;
+  return{x:-6.2,z:side*3.2};
+}
+function headingForMode(mode){
+  if(mode==='shoot')return Math.atan2(-player.z,hubs.me.x-player.x);
+  const target=passTarget();
+  return Math.atan2(target.z-player.z,target.x-player.x);
+}
+// PID heading alignment for the dumper: toward the hub when shooting, toward your side of the field when passing
+function alignToHeading(dt,mode){
+  if(alignState.mode!==mode){alignState.mode=mode;alignState.settled=0;alignState.firing=false;alignState.integral=0;alignState.lastHeading=player.h}
+  const target=headingForMode(mode);
+  const error=Math.atan2(Math.sin(target-player.h),Math.cos(target-player.h));
+  alignState.integral=Math.abs(error)<.3?Math.max(-.5,Math.min(.5,alignState.integral+error*dt)):0;
+  const derivative=-(player.h-alignState.lastHeading)/dt;
+  const omega=Math.max(-5,Math.min(5,ALIGN_GAINS.kP*error+ALIGN_GAINS.kI*alignState.integral+ALIGN_GAINS.kD*derivative));
+  alignState.lastHeading=player.h;
+  alignState.error=error;
+  player.h+=omega*dt;
+  alignState.settled=Math.abs(error)<ALIGN_TOLERANCE&&Math.abs(omega)<.05?alignState.settled+dt:0;
+}
+// drum shooter: a fixed, wide shooter on the robot frame (not a turret). It fires straight out the front, 4 balls side by side.
+function fireVolley(passing){
+  const count=Math.min(DUMP_LANES,playerHeld);
+  const speed=playerShooter.rpm*SPEED_PER_RPM,pitch=hood.angle;
+  const forwardX=Math.cos(player.h),forwardZ=Math.sin(player.h),sideX=-forwardZ,sideZ=forwardX;
+  let launched=0;
+  for(let i=0;i<count;i++){
+    const ball=fuelBalls.find(q=>q.state===HELD);
+    if(!ball)break;
+    const lane=(i-(count-1)/2)*LANE_SPACING;
+    const launchSpeed=speed*(1+(Math.random()-.5)*.01);
+    const yaw=player.h+(Math.random()-.5)*.01;
+    ball.state=FREE;
+    playerHeld--;
+    ball.pass=passing;
+    scene.add(ball.m);
+    ball.m.position.set(player.x+forwardX*MUZZLE_OFFSET+sideX*lane,.6,player.z+forwardZ*MUZZLE_OFFSET+sideZ*lane);
+    ball.v.set(Math.cos(yaw)*Math.cos(pitch)*launchSpeed,Math.sin(pitch)*launchSpeed,Math.sin(yaw)*Math.cos(pitch)*launchSpeed);
+    launched++;
+  }
+  playerShooter.rpm=Math.max(0,playerShooter.rpm-SHOT_RPM_DROP*launched*.35);
+}
+function tryVolley(mode){
+  if(alignState.mode!==mode)return;
+  if(!alignState.firing&&alignState.settled>=ALIGN_SETTLE_TIME)alignState.firing=true;
+  if(alignState.firing&&Math.abs(alignState.error)>ALIGN_HOLD_TOLERANCE)alignState.firing=false;
+  const spunUp=Math.abs(playerShooter.target-playerShooter.rpm)<150;
+  const hoodSet=Math.abs(hood.target-hood.angle)<.04;
+  if(alignState.firing&&spunUp&&hoodSet&&volleyTimer<=0&&playerHeld>0){fireVolley(mode==='pass');volleyTimer=VOLLEY_INTERVAL}
+}
 function driveRobot(dt){
   const spec=DRIVETRAINS[drivetrain];
   const fwd=clamp1((keys.KeyW?1:0)-(keys.KeyS?1:0)+touch.f);
   const side=clamp1((keys.KeyD?1:0)-(keys.KeyA?1:0)+touch.s);
   const turnInput=(keys.KeyL?1:0)-(keys.KeyJ?1:0)+touch.turn;
-  player.h+=clamp1(turnInput+(drivetrain==='tank'?side:0))*spec.turn*dt;
+  const dumperMode=getDumperMode();
+  if(dumperMode){
+    alignToHeading(dt,dumperMode);
+  }else{
+    alignState.settled=0;
+    alignState.integral=0;
+    alignState.firing=false;
+    alignState.mode=null;
+    alignState.lastHeading=player.h;
+    player.h+=clamp1(turnInput+(drivetrain==='tank'?side:0))*spec.turn*dt;
+  }
   const step=spec.accel*dt;
   const approach=(current,target)=>current+Math.max(-step,Math.min(step,target-current));
   if(drivetrain==='tank'){
@@ -635,6 +774,13 @@ function setupSettings(){
       medium:'Medium: the default look.',
       low:'Low: lower resolution, no shadows and simpler fuel. Runs smoothly on phones and older computers.'
     }[graphicsQuality]+(GRAPHICS[graphicsQuality].antialias!==runningAntialias?' Edge smoothing changes after you reload the page.':'');
+    byId('shooterStandard').className=shooterType==='standard'?'sel':'';
+    byId('shooterDumper').className=shooterType==='dumper'?'sel':'';
+    byId('shooterHelp').textContent=shooterType==='dumper'
+      ?'Dumper: a drum shooter with an adjustable hood. Hold Fire behind your hub: the robot turns to face the hub, the hood sets the angle, and once it is perfectly lined up it fires 4 balls side by side, about 18 balls per second. Anywhere else, Fire auto-aligns toward your side of the field and passes the same way.'
+      :'Standard: a single-ball shooter that fires one ball at a time, instantly. You aim by driving and turning.';
+    turret.visible=shooterType!=='dumper';
+    dumperGroup.visible=shooterType==='dumper';
     byId('fpsLabel').textContent=fpsLimit===Infinity?'Unlimited':fpsLimit+' FPS';
     byId('fpsSlider').value=fpsLimit===Infinity?250:fpsLimit;
     byId('fpsOn').className=showFps?'sel':'';
@@ -657,6 +803,9 @@ function setupSettings(){
   byId('dtSwerve').onclick=()=>setDrivetrain('swerve');
   byId('dtMecanum').onclick=()=>setDrivetrain('mecanum');
   byId('dtTank').onclick=()=>setDrivetrain('tank');
+  const setShooterType=id=>{shooterType=id;try{localStorage.setItem('shooterType',id)}catch(e){}refresh();document.activeElement.blur()};
+  byId('shooterStandard').onclick=()=>setShooterType('standard');
+  byId('shooterDumper').onclick=()=>setShooterType('dumper');
   const setGraphics=id=>{graphicsQuality=id;try{localStorage.setItem('graphics',id)}catch(e){}applyGraphics();refresh();document.activeElement.blur()};
   byId('gfxHigh').onclick=()=>setGraphics('high');
   byId('gfxMedium').onclick=()=>setGraphics('medium');
@@ -686,6 +835,8 @@ const byId=id=>document.getElementById(id);
 applyGraphics();
 setupSettings();
 setupTouch();
+byId('version').textContent=VERSION_LABEL;
+byId('menuVersion').textContent=VERSION_LABEL;
 const fit=rpmRegression;
 byId('regInfo').textContent='RPM = '+fit.a.toFixed(1)+'\u00b7x + '+fit.b.toFixed(1)+'\u00b7|y| + '+fit.c.toFixed(0)+' (R\u00b2 '+fit.r2.toFixed(3)+')';
 byId('go').onclick=()=>{
@@ -760,7 +911,8 @@ for(const k of ['me','opp']){
 }
      if(p.y<.075){
       p.y=.075;ball.pass=false;
-      ball.v.y=Math.abs(ball.v.y)>.7?-ball.v.y*.45:0;
+      if(Math.abs(ball.v.y)>.7){ball.v.x*=.6;ball.v.z*=.6}
+    ball.v.y=Math.abs(ball.v.y)>.7?-ball.v.y*.45:0;
       const f=Math.max(0,1-1.2*dt);
       ball.v.x*=f;
       ball.v.z*=f
@@ -852,7 +1004,9 @@ function updateMatch(dt){
    shotTimer+=dt;
 updatePlayerShooter(dt);
   if(keys.Space&&!player.climbed&&shotTimer>.125){
-    if(inShootingZone()){shotTimer=0;shootAtHub()}else{shotTimer=0;passToOwnSide()}
+    if(shooterType==='dumper'){tryVolley(inShootingZone()?'shoot':'pass')}
+    else if(inShootingZone()){shotTimer=0;shootAtHub()}
+    else{shotTimer=0;passToOwnSide()}
   }
   updateFuel(dt);
   for(let i=scorePopups.length-1;i>=0;i--){
