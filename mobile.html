@@ -37,14 +37,15 @@ body.touch #side .card>div:last-child{display:none}
 @media (max-width:560px){#hud{gap:6px;padding:6px}.card{min-width:0;padding:4px 10px}.card b{font-size:26px}#mid b{font-size:30px}.card span{font-size:13px;display:block;max-width:96px;line-height:1.05}}
 #fps{z-index:5;position:fixed;left:10px;top:calc(84px + env(safe-area-inset-top,0px));min-width:0;padding:2px 10px;font-size:18px;font-weight:700;pointer-events:none}
 #version{z-index:5;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:15px;color:var(--muted);pointer-events:none}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
 </style></head><body>
 <div id="hud">
  <div class="card" id="blue"><b id="sb">0</b><span id="hb">You (blue) · hub</span></div>
  <div class="card" id="mid"><b id="tm">0:20</b><span id="ph">Autonomous</span></div>
  <div class="card" id="red"><b id="sr">0</b><span id="hr">Opponent (red) · hub</span></div>
 </div>
-<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / 20</div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div id="shooterInfo">Shooter 0 / 0 RPM</div><div id="regInfo" style="color:var(--muted);font-size:15px"></div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot · Shift intake · C climb L1 near tower · V camera · Esc settings</div></div></div>
-<div id="msg"><div class="card"><h1>REBUILT</h1><div id="menuVersion" style="color:var(--muted);margin-bottom:6px"></div>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub<br>Shift: hold to intake fuel (otherwise you push it)<br>C: climb to Level 1 near your tower<br>V: switch camera<br>Esc: settings (robot-centric or field-centric drive)<span class="onlytouch"><br>Touch: left stick moves, right stick turns. Hold Intake to pick up fuel. Use the Fire, Climb and View buttons.</span></div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div></div>
+<div id="side"><div class="card"><div>Fuel held: <b style="display:inline;font-size:22px" id="held">8</b> / <span id="heldCap">20</span></div><div id="brk">Fuel 0 · Climb 0</div><div id="clm">Tower: not climbed</div><div id="shooterInfo">Shooter 0 / 0 RPM</div><div id="regInfo" style="color:var(--muted);font-size:15px"></div><div style="color:var(--muted)">W/S drive · A/D strafe · J/L turn<br>Space shoot · Shift intake · C climb L1 near tower · V camera · R restart · Esc settings</div></div></div>
+<div id="msg"><div class="card" id="menuCard"><h1>REBUILT</h1><div id="menuVersion" style="color:var(--muted);margin-bottom:6px"></div>Score fuel in your hub while it’s active. Hubs swap every 25 s in teleop, so collect fuel from the middle while yours is off.<div style="text-align:left;margin:14px auto 0;display:inline-block;line-height:1.45"><b>Controls</b><br>W / S: drive forward and back<br>A / D: strafe left and right<br>J / L: turn<br>Space: shoot at your hub<br>Shift: hold to intake fuel (otherwise you push it; always on with touch controls)<br>C: climb to Level 1 near your tower<br>V: switch camera<br>R: restart the match (resets the field, scores and robots)<br>Esc: settings (robot-centric or field-centric drive)<span class="onlytouch"><br>Touch: left stick moves, right stick turns. Intake is always on. Use the Fire, Climb and View buttons.</span></div><br><br><button id="go" style="font:inherit;font-weight:700;font-size:24px;padding:8px 28px;border:0;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer">Start match</button> <button class="btn" id="openSettings">Settings</button></div><div class="card" id="resultCard" style="display:none"></div></div>
 <div id="version"></div>
 <div class="card" id="fps">-- FPS</div>
 <div id="touch">
@@ -52,11 +53,27 @@ body.touch #side .card>div:last-child{display:none}
 <div class="stick" id="stickTurn"><i></i></div>
 <button class="act" id="btnFire" style="right:164px;bottom:24px;width:90px;height:90px">Fire</button>
 <button class="act" id="btnClimb" style="right:20px;bottom:170px">Climb</button>
-<button class="act" id="btnIntake" style="right:20px;bottom:246px">Intake</button>
 <button class="act" id="btnView" style="right:94px;bottom:170px">View</button>
 </div>
 <button class="btn" id="gear">Settings</button>
-<div id="settings"><div class="card"><h2>Settings</h2><b>AI robot</b>
+<div id="settings"><div class="card"><h2>Settings</h2>
+<div class="seg"><button id="tabGeneral">General settings</button><button id="tabRobot">Robot and Match settings</button></div>
+<div id="settingsNote" style="color:var(--muted);font-size:15px"></div>
+<div id="paneGeneral">
+<button class="btn" id="restartBtn">Restart match (R)</button>
+<div style="margin-top:10px"></div><b>Graphics</b>
+<div class="seg"><button id="gfxHigh">High</button><button id="gfxMedium">Medium</button><button id="gfxLow">Low</button></div>
+<div id="gfxHelp" style="color:var(--muted)"></div>
+<div style="margin-top:10px"><b>Frame rate limit:</b> <span id="fpsLabel"></span></div>
+<input type="range" id="fpsSlider" min="30" max="250" step="10" style="width:100%;accent-color:var(--blue)">
+<div style="color:var(--muted);font-size:15px">Drag right for a higher limit; the far right is unlimited. Your display’s refresh rate is the real maximum.</div>
+<div style="margin-top:10px"><b>FPS counter</b></div>
+<div class="seg"><button id="fpsOn">On</button><button id="fpsOff">Off</button></div>
+<div style="margin-top:10px"><b>Touch controls</b></div>
+<div class="seg"><button id="touchOn">On</button><button id="touchOff">Off</button></div>
+</div>
+<div id="paneRobot">
+<b>AI robot</b>
 <div class="seg"><button id="aiOn">On</button><button id="aiOff">Off</button></div>
 <div style="color:var(--muted)">On: a red AI robot plays against you. Off: no AI robot on the field.</div>
 <div style="margin-top:10px"></div><b>Shooter type</b>
@@ -68,17 +85,9 @@ body.touch #side .card>div:last-child{display:none}
 <div style="margin-top:10px"></div><b>Drive mode</b>
 <div class="seg"><button id="modeRobot">Robot-centric</button><button id="modeField">Field-centric</button></div>
 <div id="modeHelp" style="color:var(--muted)"></div>
-<div style="margin-top:10px"><b>Touch controls</b></div>
-<div class="seg"><button id="touchOn">On</button><button id="touchOff">Off</button></div>
-<div style="margin-top:10px"><b>Graphics</b></div>
-<div class="seg"><button id="gfxHigh">High</button><button id="gfxMedium">Medium</button><button id="gfxLow">Low</button></div>
-<div id="gfxHelp" style="color:var(--muted)"></div>
-<div style="margin-top:10px"><b>Frame rate limit:</b> <span id="fpsLabel"></span></div>
-<input type="range" id="fpsSlider" min="30" max="250" step="10" style="width:100%;accent-color:var(--blue)">
-<div style="color:var(--muted);font-size:15px">Drag right for a higher limit; the far right is unlimited. Your display’s refresh rate is the real maximum.</div>
-<div style="margin-top:10px"><b>FPS counter</b></div>
-<div class="seg"><button id="fpsOn">On</button><button id="fpsOff">Off</button></div>
+</div>
 <div style="margin-top:14px"><button class="btn prim" id="closeSettings">Close</button></div></div></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 
@@ -302,8 +311,8 @@ createNet(s*HUB_X-s*NET_OFFSET);
 // tower
 (()=>{
   const m=makeMaterial(0xd8dde3);
-  [-.7,.7].forEach(dz=>addBox(.08,1.7,.08,m,BLUE_TOWER.x,.85,BLUE_TOWER.z+dz));
-   [.69,1.14,1.6].forEach(y=>addBox(.05,.05,1.4,makeMaterial(0xe8b400),BLUE_TOWER.x,y,BLUE_TOWER.z))
+  [-.7,.7].forEach(dz=>addSolidBox(.08,1.7,.08,m,BLUE_TOWER.x,.85,BLUE_TOWER.z+dz,true));
+   [.69,1.14,1.6].forEach(y=>addSolidBox(.05,.05,1.4,makeMaterial(0xe8b400),BLUE_TOWER.x,y,BLUE_TOWER.z,false))
 })();
 
 // robot
@@ -370,8 +379,8 @@ for(let i=0;i<8;i++){
 // red AI robot + red tower
 {
   const m=makeMaterial(0xd8dde3);
-  [-.7,.7].forEach(dz=>addBox(.08,1.7,.08,m,-BLUE_TOWER.x,.85,-BLUE_TOWER.z+dz));
-  [.69,1.14,1.6].forEach(y=>addBox(.05,.05,1.4,makeMaterial(0xe8b400),-BLUE_TOWER.x,y,-BLUE_TOWER.z))
+  [-.7,.7].forEach(dz=>addSolidBox(.08,1.7,.08,m,-BLUE_TOWER.x,.85,-BLUE_TOWER.z+dz,true));
+  [.69,1.14,1.6].forEach(y=>addSolidBox(.05,.05,1.4,makeMaterial(0xe8b400),-BLUE_TOWER.x,y,-BLUE_TOWER.z,false))
 }
 const aiBot={x:6.8,z:0,h:Math.PI,y:0,held:8,climbed:false,sT:0},aiBotMesh=new THREE.Group();
 scene.add(aiBotMesh);
@@ -493,7 +502,7 @@ function updatePlayerShooter(dt){
     targetRpm=Math.sqrt(GRAVITY*distance*distance/denominator)/SPEED_PER_RPM;
     hood.target=PASS_PITCH;
   }
-  updateShooter(playerShooter,dt,!player.climbed,targetRpm);
+  updateShooter(playerShooter,dt,!player.climbed&&coastTimer<=0,targetRpm);
   const hoodStep=HOOD_SPEED*dt;
   hood.angle+=Math.max(-hoodStep,Math.min(hoodStep,hood.target-hood.angle));
   hoodPivot.rotation.z=hood.angle*.5;
@@ -523,6 +532,27 @@ function aiLobToOwnSide(){
   scene.add(ball.m);
   ball.m.position.set(aiBot.x,.6,aiBot.z);
    ball.v.set(Math.cos(a)*Math.cos(th)*sp,Math.sin(th)*sp,Math.sin(a)*Math.cos(th)*sp)
+}
+function coastAiBot(dt){
+  updateShooter(aiShooter,dt,false,0);
+  if(aiBot.climbed)return;
+  const speed=Math.hypot(aiBot.vx||0,aiBot.vz||0);
+  if(speed>0){
+    const scale=Math.max(0,speed-COAST_DECEL*dt)/speed;
+    aiBot.vx*=scale;
+    aiBot.vz*=scale;
+    aiBot.x+=aiBot.vx*dt;
+    aiBot.z+=aiBot.vz*dt;
+  }
+  for(const k of ['me','opp']){
+    const ex=aiBot.x-hubs[k].x,l=Math.hypot(ex,aiBot.z)||1;
+    if(l<.95){aiBot.x=hubs[k].x+ex/l*.95;aiBot.z=aiBot.z/l*.95}
+  }
+  pushRobotFromSolids(aiBot);
+  aiBot.x=Math.max(-FIELD_LENGTH/2+.45,Math.min(FIELD_LENGTH/2-.45,aiBot.x));
+  aiBot.z=Math.max(-FIELD_WIDTH/2+.45,Math.min(FIELD_WIDTH/2-.45,aiBot.z));
+  aiBotMesh.position.set(aiBot.x,groundHeight(aiBot.x,aiBot.z),aiBot.z);
+  aiBotMesh.rotation.z=groundPitch(aiBot.x,aiBot.z,aiBot.h);
 }
 function updateAiBot(dt){
    if(aiBot.climbed){
@@ -658,14 +688,14 @@ const DRIVETRAINS={
 };
 let drivetrain='swerve';
 const velocity={x:0,z:0,fwd:0};
-const VERSION='0.0.1',VERSION_LABEL='Alpha v'+VERSION;
-let aiEnabled=true,aiWasEnabled=true;
+const VERSION='0.1',VERSION_LABEL='Alpha v'+VERSION;
+let aiEnabled=true,aiWasEnabled=true,settingsTab='general';
 try{if(localStorage.getItem('aiEnabled')==='0')aiEnabled=false}catch(e){}
 let shooterType='standard';
 try{const savedShooter=localStorage.getItem('shooterType');if(savedShooter==='standard'||savedShooter==='dumper')shooterType=savedShooter}catch(e){}
 // dumper (drum) shooter: auto-align to the hub with a PID, wait until perfectly aligned, then dump several balls at once
 const ALIGN_GAINS={kP:8,kI:2,kD:.04},ALIGN_TOLERANCE=.01,ALIGN_HOLD_TOLERANCE=.03,ALIGN_SETTLE_TIME=.12;
-const DUMP_LANES=4,LANE_SPACING=.2,VOLLEY_INTERVAL=.22,MUZZLE_OFFSET=.4,HOOD_SPEED=3;   // 4 balls wide, ~18 balls per second
+const DUMP_LANES=4,LANE_SPACING=.2,VOLLEY_INTERVAL=.11,MUZZLE_OFFSET=.4,HOOD_SPEED=3;   // 4 balls wide, ~18 balls per second
 const alignState={integral:0,lastHeading:0,settled:0,error:0,firing:false,mode:null,passSide:1};
 const PASS_PITCH=.9;
 const hood={angle:1.1,target:1.1};
@@ -678,7 +708,7 @@ try{fieldCentric=localStorage.getItem('fieldCentric')==='1'}catch(e){}
 const clamp1=v=>Math.max(-1,Math.min(1,v));
 const fieldMode=()=>fieldCentric&&drivetrain!=='tank';
 function getDumperMode(){
-  if(shooterType!=='dumper'||!keys.Space||player.climbed)return null;
+  if(shooterType!=='dumper'||!keys.Space||player.climbed||coastTimer>0)return null;
   return inShootingZone()?'shoot':'pass';
 }
 function passTarget(){
@@ -724,7 +754,7 @@ function fireVolley(passing){
     ball.v.set(Math.cos(yaw)*Math.cos(pitch)*launchSpeed,Math.sin(pitch)*launchSpeed,Math.sin(yaw)*Math.cos(pitch)*launchSpeed);
     launched++;
   }
-  playerShooter.rpm=Math.max(0,playerShooter.rpm-SHOT_RPM_DROP*launched*.35);
+  playerShooter.rpm=Math.max(0,playerShooter.rpm-SHOT_RPM_DROP*launched*.2);
 }
 function tryVolley(mode){
   if(alignState.mode!==mode)return;
@@ -736,9 +766,10 @@ function tryVolley(mode){
 }
 function driveRobot(dt){
   const spec=DRIVETRAINS[drivetrain];
-  const fwd=clamp1((keys.KeyW?1:0)-(keys.KeyS?1:0)+touch.f);
-  const side=clamp1((keys.KeyD?1:0)-(keys.KeyA?1:0)+touch.s);
-  const turnInput=(keys.KeyL?1:0)-(keys.KeyJ?1:0)+touch.turn;
+  const coast=coastTimer>0;
+  const fwd=coast?0:clamp1((keys.KeyW?1:0)-(keys.KeyS?1:0)+touch.f);
+  const side=coast?0:clamp1((keys.KeyD?1:0)-(keys.KeyA?1:0)+touch.s);
+  const turnInput=coast?0:(keys.KeyL?1:0)-(keys.KeyJ?1:0)+touch.turn;
   const dumperMode=getDumperMode();
   if(dumperMode){
     alignToHeading(dt,dumperMode);
@@ -750,7 +781,7 @@ function driveRobot(dt){
     alignState.lastHeading=player.h;
     player.h+=clamp1(turnInput+(drivetrain==='tank'?side:0))*spec.turn*dt;
   }
-  const step=spec.accel*dt;
+  const step=(coast?COAST_DECEL:spec.accel)*dt;
   const approach=(current,target)=>current+Math.max(-step,Math.min(step,target-current));
   if(drivetrain==='tank'){
     velocity.fwd=approach(velocity.fwd,fwd*spec.speed);
@@ -798,7 +829,6 @@ function setupTouch(){
     b.onpointerup=b.onpointercancel=()=>{keys[key]=0};
   };
   hold('btnFire','Space');
-  hold('btnIntake','ShiftLeft');
   byId('btnClimb').onpointerdown=toggleClimb;
   byId('btnView').onpointerdown=()=>{cameraMode^=1};
 }
@@ -838,6 +868,14 @@ function applyAiEnabled(){
 function setupSettings(){
   const panel=byId('settings');
   const refresh=()=>{
+    const inMatch=matchStarted&&!matchOver;
+    if(inMatch&&settingsTab==='robot')settingsTab='general';
+    byId('tabGeneral').className=settingsTab==='general'?'sel':'';
+    byId('tabRobot').className=settingsTab==='robot'?'sel':'';
+    byId('tabRobot').disabled=inMatch;
+    byId('paneGeneral').style.display=settingsTab==='general'?'block':'none';
+    byId('paneRobot').style.display=settingsTab==='robot'?'block':'none';
+    byId('settingsNote').textContent=inMatch?'Robot and Match settings are locked while a match is in progress.':'';
     byId('modeRobot').className=fieldCentric?'':'sel';
     byId('modeField').className=fieldCentric?'sel':'';
     ['swerve','mecanum','tank'].forEach(id=>{byId('dt'+id[0].toUpperCase()+id.slice(1)).className=drivetrain===id?'sel':''});
@@ -857,7 +895,7 @@ function setupSettings(){
     byId('shooterStandard').className=shooterType==='standard'?'sel':'';
     byId('shooterDumper').className=shooterType==='dumper'?'sel':'';
     byId('shooterHelp').textContent=shooterType==='dumper'
-      ?'Dumper: a drum shooter with an adjustable hood. Hold Fire behind your hub: the robot turns to face the hub, the hood sets the angle, and once it is perfectly lined up it fires 4 balls side by side, about 18 balls per second. Anywhere else, Fire auto-aligns toward your side of the field and passes the same way.'
+      ?'Dumper: a drum shooter with an adjustable hood. Hold Fire behind your hub: the robot turns to face the hub, the hood sets the angle, and once it is perfectly lined up it fires 4 balls side by side, about 36 balls per second. Anywhere else, Fire auto-aligns toward your side of the field and passes the same way.'
       :'Standard: a single-ball shooter that fires one ball at a time, instantly. You aim by driving and turning.';
     turret.visible=shooterType!=='dumper';
     dumperGroup.visible=shooterType==='dumper';
@@ -874,7 +912,7 @@ function setupSettings(){
       :'W/S drive the way the robot faces, A/D slide it sideways, and J/L turn it. The camera follows behind the robot.';
   };
   const setMode=value=>{fieldCentric=value;try{localStorage.setItem('fieldCentric',value?'1':'0')}catch(e){}refresh();document.activeElement.blur()};
-  const setOpen=open=>{settingsOpen=open;panel.style.display=open?'flex':'none';document.activeElement.blur()};
+  const setOpen=open=>{settingsOpen=open;panel.style.display=open?'flex':'none';if(open)refresh();document.activeElement.blur()};
   byId('modeRobot').onclick=()=>setMode(false);
   byId('modeField').onclick=()=>setMode(true);
   byId('openSettings').onclick=()=>setOpen(true);
@@ -883,6 +921,8 @@ function setupSettings(){
   byId('dtSwerve').onclick=()=>setDrivetrain('swerve');
   byId('dtMecanum').onclick=()=>setDrivetrain('mecanum');
   byId('dtTank').onclick=()=>setDrivetrain('tank');
+  byId('tabGeneral').onclick=()=>{settingsTab='general';refresh();document.activeElement.blur()};
+  byId('tabRobot').onclick=()=>{if(matchStarted&&!matchOver)return;settingsTab='robot';refresh();document.activeElement.blur()};
   const setAi=value=>{aiEnabled=value;try{localStorage.setItem('aiEnabled',value?'1':'0')}catch(e){}applyAiEnabled();refresh();document.activeElement.blur()};
   byId('aiOn').onclick=()=>setAi(true);
   byId('aiOff').onclick=()=>setAi(false);
@@ -900,12 +940,14 @@ function setupSettings(){
   const setTouch=value=>{touchControls=value;try{localStorage.setItem('touchControls',value?'1':'0')}catch(e){}refresh();document.activeElement.blur()};
   byId('touchOn').onclick=()=>setTouch(true);
   byId('touchOff').onclick=()=>setTouch(false);
+  byId('restartBtn').onclick=()=>{setOpen(false);restartMatch()};
   byId('closeSettings').onclick=()=>setOpen(false);
   addEventListener('keydown',e=>{if(e.code==='Escape')setOpen(!settingsOpen)});
   refresh();
 }
 addEventListener('keydown',e=>{
   keys[e.code]=1;
+  if(e.code==='KeyR'&&!settingsOpen)restartMatch();
   if(e.code==='Enter')matchStarted=true;
   if(e.code==='KeyV')cameraMode^=1;
   if(e.code==='KeyC')toggleClimb();
@@ -914,6 +956,12 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys[e.code]=0);
 let matchStarted=false,matchOver=false,matchTime=0,cameraMode=0,shotTimer=0;
 let playerFuelScore=0,aiFuelScore=0,playerAutoScore=0,aiAutoScore=0,firstInactiveSide='opp';
+let playerAutoClimb=false,aiAutoClimb=false,coastTimer=0,coastKind=null;
+const COAST_TIME=3,COAST_DECEL=2.5,SCORING_GRACE=2,DUMPER_CAPACITY=50,STANDARD_CAPACITY=20;
+const playerCapacity=()=>shooterType==='dumper'?DUMPER_CAPACITY:STANDARD_CAPACITY;
+// climb points: 15 for being on the tower at the end of autonomous, 10 for being on it at the end of the match
+const playerClimbPoints=()=>(playerAutoClimb?15:0)+(player.climbed&&matchTime>=130?10:0);
+const aiClimbPoints=()=>(aiAutoClimb?15:0)+(aiBot.climbed&&matchTime>=130?10:0);
 const byId=id=>document.getElementById(id);
 applyGraphics();
 playerMesh.rotation.order='YZX';
@@ -929,14 +977,14 @@ byId('go').onclick=()=>{
   matchStarted=true;
   byId('go').blur()
 };
-function isHubActive(side){
-  if(matchTime<30||matchTime>=130)return true;
-  const k=Math.floor((matchTime-30)/25);
+function isHubActive(side,time=matchTime){
+  if(time<30||time>=130)return true;
+  const k=Math.floor((time-30)/25);
   const inact=(k%2===0)?firstInactiveSide:(firstInactiveSide==='me'?'opp':'me');
   return side!==inact
 }
 function toggleClimb(){
-  if(!matchStarted||matchOver)return;
+  if(!matchStarted||matchOver||coastTimer>0)return;
   if(player.climbed){
     player.climbed=false;
     return
@@ -989,7 +1037,7 @@ function getFuelRobots(dt){
   fuelRobotPrev.player.x=player.x;fuelRobotPrev.player.z=player.z;fuelRobotPrev.ai.x=aiBot.x;fuelRobotPrev.ai.z=aiBot.z;
   return robots;
 }
-const intakeActive=()=>!!(keys.ShiftLeft||keys.ShiftRight);
+const intakeActive=()=>(touchControls||!!(keys.ShiftLeft||keys.ShiftRight))&&coastTimer<=0;
 function collideFuel(){
   const n=fuelBalls.length,minDistance=BALL_RADIUS*2;
   for(let i=0;i<n;i++){
@@ -1066,7 +1114,7 @@ for(const k of ['me','opp']){
         }
       }
        if(py>HUB_OPENING_HEIGHT&&p.y<=HUB_OPENING_HEIGHT&&Math.hypot(dx,p.z)<.5&&ball.v.x*(k==='me'?1:-1)>.3){
-        const on=isHubActive(k);
+        const on=isHubActive(k)||isHubActive(k,matchTime-SCORING_GRACE);
         if(on){
           k==='me'?playerFuelScore++:aiFuelScore++
         }
@@ -1086,7 +1134,7 @@ for(const k of ['me','opp']){
       }
 
     }
-    if(p.y<ground+.13&&playerHeld<20&&!player.climbed&&intakeActive()&&Math.hypot(p.x-player.x,p.z-player.z)<.62){
+    if(p.y<ground+.13&&playerHeld<playerCapacity()&&!player.climbed&&intakeActive()&&Math.hypot(p.x-player.x,p.z-player.z)<.62){
       ball.state=HELD;
       playerHeld++;
       scene.remove(ball.m)
@@ -1097,8 +1145,61 @@ for(const k of ['me','opp']){
 }
 function endMatch(){
   matchOver=true;
-  const myC=player.climbed?15:0,oc=aiBot.climbed?15:0,me=playerFuelScore+myC,op=aiFuelScore+oc;
-   byId('msg').innerHTML=`<div class="card"><h1>${me>op?'You win':me<op?'You lose':'Tie'}</h1>Blue ${me} (${playerFuelScore} fuel + ${myC} climb)<br>Red ${op} (${aiFuelScore} fuel + ${oc} climb)<br><br>Reload the page to play again.</div>`
+  const myC=playerClimbPoints(),oc=aiClimbPoints(),me=playerFuelScore+myC,op=aiFuelScore+oc;
+   byId('menuCard').style.display='none';
+  const resultCard=byId('resultCard');
+  resultCard.style.display='block';
+  resultCard.innerHTML=`<h1>${me>op?'You win':me<op?'You lose':'Tie'}</h1>Blue ${me} (${playerFuelScore} fuel + ${myC} climb)<br>Red ${op} (${aiFuelScore} fuel + ${oc} climb)<br><br><button class="btn prim" id="restartResult">Restart</button> or press R`;
+  byId('restartResult').onclick=restartMatch
+}
+function resetFuel(){
+  fuelBalls.forEach((ball,i)=>{
+    ball.v.set(0,0,0);
+    ball.pass=false;
+    if(i<8){ball.state=HELD;scene.remove(ball.m)}
+    else if(i<16&&aiEnabled){ball.state=AI_HELD;scene.remove(ball.m)}
+    else{
+      ball.state=FREE;
+      ball.m.position.set((Math.random()-.5)*6,.075,(Math.random()-.5)*5.6);
+      scene.add(ball.m);
+    }
+  });
+  playerHeld=8;
+  aiBot.held=aiEnabled?8:0;
+}
+// restart: put the field, scores, timer and both robots back to the start without reloading the page
+function restartMatch(){
+  matchStarted=false;matchOver=false;matchTime=0;coastTimer=0;coastKind=null;
+  playerFuelScore=0;aiFuelScore=0;playerAutoScore=0;aiAutoScore=0;firstInactiveSide='opp';
+  playerAutoClimb=false;aiAutoClimb=false;
+  shotTimer=0;volleyTimer=0;
+  Object.assign(player,{x:-6.8,z:0,h:0,y:0,climbed:false});
+  velocity.x=velocity.z=velocity.fwd=0;
+  Object.assign(aiBot,{x:6.8,z:0,h:Math.PI,y:0,climbed:false,sT:0,vx:0,vz:0});
+  resetFuel();
+  for(const popup of scorePopups)scene.remove(popup.s);
+  scorePopups.length=0;
+  for(const shooter of [playerShooter,aiShooter])Object.assign(shooter,{rpm:0,lastRpm:0,target:0,integral:0,ready:false,volts:0});
+  hood.angle=hood.target=1.1;
+  Object.assign(alignState,{integral:0,lastHeading:0,settled:0,error:0,firing:false,mode:null});
+  fuelRobotPrev.ready=false;
+  playerMesh.position.set(player.x,0,player.z);
+  playerMesh.rotation.y=-player.h;
+  playerMesh.rotation.z=0;
+  aiBotMesh.position.set(aiBot.x,0,aiBot.z);
+  aiBotMesh.rotation.y=-aiBot.h;
+  aiBotMesh.rotation.z=0;
+  aiBotMesh.visible=aiEnabled;
+  for(const k of ['me','opp']){drawLabel(hubs[k].scoreLabel,0,k==='me'?'#6fa8ff':'#ff7b7b');hubs[k].scoreLabel.last=0}
+  byId('resultCard').style.display='none';
+  byId('menuCard').style.display='block';
+  byId('msg').style.display='flex';
+  byId('sb').textContent='0';
+  byId('sr').textContent='0';
+  byId('tm').textContent='0:20';
+  byId('ph').textContent='Autonomous';
+  byId('held').textContent=playerHeld;
+  byId('brk').textContent='Fuel 0 · Climb 0';
 }
 function updateMatch(dt){
   if(settingsOpen)return;
@@ -1107,17 +1208,31 @@ function updateMatch(dt){
   }
   byId('msg').style.display=matchOver?'flex':'none';
   if(matchOver)return;
-   const prev=matchTime;
-  matchTime+=dt;
-   if(prev<20&&matchTime>=20){
-    playerAutoScore=playerFuelScore;
-    aiAutoScore=Math.round(aiFuelScore);
-    firstInactiveSide=playerAutoScore>aiAutoScore?'me':'opp'
+   if(coastTimer>0){
+    coastTimer=Math.max(0,coastTimer-dt);
+    if(coastTimer===0){
+      if(coastKind==='final'){endMatch();return}
+      coastKind=null;
+    }
+  }else{
+    const prev=matchTime;
+    matchTime+=dt;
+    if(prev<20&&matchTime>=20){
+      matchTime=20;
+      playerAutoScore=playerFuelScore;
+      aiAutoScore=Math.round(aiFuelScore);
+      firstInactiveSide=playerAutoScore>aiAutoScore?'me':'opp';
+      playerAutoClimb=player.climbed;
+      aiAutoClimb=aiBot.climbed;
+      coastTimer=COAST_TIME;
+      coastKind='auto';
+    }else if(matchTime>=160){
+      matchTime=160;
+      coastTimer=COAST_TIME;
+      coastKind='final';
+    }
   }
-  if(matchTime>=160){
-    endMatch();
-    return
-  }
+  const coasting=coastTimer>0;
   // drive
    if(!player.climbed){
     driveRobot(dt);
@@ -1143,7 +1258,7 @@ function updateMatch(dt){
    turret.rotation.y=-(Math.atan2(-player.z,hubs.me.x-player.x)-player.h);
    shotTimer+=dt;
 updatePlayerShooter(dt);
-  if(keys.Space&&!player.climbed&&shotTimer>.125){
+  if(keys.Space&&!player.climbed&&!coasting&&shotTimer>.125){
     if(shooterType==='dumper'){tryVolley(inShootingZone()?'shoot':'pass')}
     else if(inShootingZone()){shotTimer=0;shootAtHub()}
     else{shotTimer=0;passToOwnSide()}
@@ -1161,13 +1276,21 @@ updatePlayerShooter(dt);
 
   }
   // red AI robot plays on its own
-   if(aiEnabled)updateAiBot(dt);
+   if(aiEnabled){
+    if(coasting)coastAiBot(dt);
+    else{
+      const startX=aiBot.x,startZ=aiBot.z;
+      updateAiBot(dt);
+      aiBot.vx=(aiBot.x-startX)/dt;
+      aiBot.vz=(aiBot.z-startZ)/dt;
+    }
+  }
    // HUD
-   const rem=Math.max(0,(matchTime<20?20:160)-matchTime);
+   const rem=coasting?0:Math.max(0,(matchTime<20?20:160)-matchTime);
   byId('tm').textContent=Math.floor(rem/60)+':'+String(Math.floor(rem%60)).padStart(2,'0');
-   byId('ph').textContent=matchTime<20?'Autonomous':matchTime<30?'Transition (both active)':matchTime>=130?'End game (both active)':'Teleop · shift '+(Math.floor((matchTime-30)/25)+1);
-   byId('sb').textContent=playerFuelScore+(player.climbed&&matchTime>=130?15:0);
-  byId('sr').textContent=aiFuelScore+(aiBot.climbed&&matchTime>=130?15:0);
+   byId('ph').textContent=coasting?('Coast mode · '+coastTimer.toFixed(1)+' s'):matchTime<20?'Autonomous':matchTime<30?'Transition (both active)':matchTime>=130?'End game (both active)':'Teleop · shift '+(Math.floor((matchTime-30)/25)+1);
+   byId('sb').textContent=playerFuelScore+playerClimbPoints();
+  byId('sr').textContent=aiFuelScore+aiClimbPoints();
    const playerHubActive=isHubActive('me'),aiHubActive=isHubActive('opp');
    byId('hb').textContent='You (blue) · hub '+(playerHubActive?'ACTIVE':'off');
   byId('hb').className=playerHubActive?'on':'offc';
@@ -1176,16 +1299,17 @@ updatePlayerShooter(dt);
    hubs.me.mat.emissiveIntensity=playerHubActive?.9:0;
   hubs.opp.mat.emissiveIntensity=aiHubActive?.9:0;
    byId('held').textContent=playerHeld;
+  byId('heldCap').textContent=playerCapacity();
 byId('shooterInfo').textContent='Shooter '+Math.round(playerShooter.rpm)+' / '+Math.round(playerShooter.target)+' RPM';
   for(const k of ['me','opp']){
-    const sc=k==='me'?playerFuelScore+(player.climbed&&matchTime>=130?15:0):aiFuelScore+(aiBot.climbed&&matchTime>=130?15:0),l=hubs[k].scoreLabel;
+    const sc=k==='me'?playerFuelScore+playerClimbPoints():aiFuelScore+aiClimbPoints(),l=hubs[k].scoreLabel;
     if(l.last!==sc){
       l.last=sc;
       drawLabel(l,sc,k==='me'?'#6fa8ff':'#ff7b7b')
     }
 
   }
-  byId('brk').textContent='Fuel '+playerFuelScore+' · Climb '+(player.climbed?15:0);
+  byId('brk').textContent='Fuel '+playerFuelScore+' · Climb '+playerClimbPoints();
   byId('clm').textContent=player.climbed?'Tower: Level 1 (+15)':'Tower: not climbed';
 
 }
