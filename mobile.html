@@ -91,7 +91,7 @@ body.touch #side .card>div:last-child{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 
-const GRAVITY=9.8,FIELD_LENGTH=16.46,FIELD_WIDTH=8.23,HUB_X=4.2,HUB_OPENING_HEIGHT=1.83,BLUE_TOWER={x:-7.6,z:-1.2};
+const GRAVITY=9.8,FIELD_LENGTH=16.46,FIELD_WIDTH=8.23,HUB_X=4.2,HUB_OPENING_HEIGHT=1.83,BLUE_TOWER={x:-7.6,z:0};
 const prefersDark=matchMedia('(prefers-color-scheme: dark)').matches;
 // graphics quality presets (anti-aliasing can only change on page load)
 const GRAPHICS={
@@ -182,6 +182,19 @@ function collideBallWithBoxes(ball){
     p.x=cx+nx*BALL_RADIUS;p.y=cy+ny*BALL_RADIUS;p.z=cz+nz*BALL_RADIUS;
     if(into<0){ball.v.x-=1.4*into*nx;ball.v.y-=1.4*into*ny;ball.v.z-=1.4*into*nz}
   }
+}
+// DEPOT (2026 game manual 5.7): 42.0 x 27.0 in along the alliance wall, 3.0 in wide x 1.0 in tall barriers, holds 24 fuel
+const DEPOT={width:1.067,depth:.686,barrier:.0762,height:.0286,centerZ:2.6};
+function createDepot(side,color){
+  const wallX=side*FIELD_LENGTH/2,inward=-side,zCenter=side*DEPOT.centerZ,material=makeMaterial(color);
+  [-1,1].forEach(q=>addSolidBox(DEPOT.depth,DEPOT.height,DEPOT.barrier,material,wallX+inward*DEPOT.depth/2,DEPOT.height/2,zCenter+q*(DEPOT.width/2-DEPOT.barrier/2),false));
+  addSolidBox(DEPOT.barrier,DEPOT.height,DEPOT.width,material,wallX+inward*(DEPOT.depth-DEPOT.barrier/2),DEPOT.height/2,zCenter,false);
+}
+// where the 24 fuel of a depot start: 4 rows x 6 columns packed against the alliance wall (index 0-23 blue, 24-47 red)
+function depotSpot(index){
+  const blue=index<24,i=index%24,row=Math.floor(i/6),col=i%6;
+  const wallX=blue?-FIELD_LENGTH/2:FIELD_LENGTH/2,zCenter=blue?-DEPOT.centerZ:DEPOT.centerZ;
+  return{x:wallX+(blue?1:-1)*(BALL_RADIUS+.005+row*BALL_RADIUS*2),z:zCenter+(col-2.5)*BALL_RADIUS*2*(blue?1:-1)};
 }
 function createBump(x,side,color){
   const half=BUMP.depth/2;
@@ -310,9 +323,9 @@ createNet(s*HUB_X-s*NET_OFFSET);
 
 // tower
 (()=>{
-  const m=makeMaterial(0xd8dde3);
+  const m=makeMaterial(0x1f6feb);
   [-.7,.7].forEach(dz=>addSolidBox(.08,1.7,.08,m,BLUE_TOWER.x,.85,BLUE_TOWER.z+dz,true));
-   [.69,1.14,1.6].forEach(y=>addSolidBox(.05,.05,1.4,makeMaterial(0xe8b400),BLUE_TOWER.x,y,BLUE_TOWER.z,false))
+   [.69,1.14,1.6].forEach(y=>addSolidBox(.05,.05,1.4,makeMaterial(0x1f6feb),BLUE_TOWER.x,y,BLUE_TOWER.z,false))
 })();
 
 // robot
@@ -357,15 +370,18 @@ hoodPlate.position.x=.16;
 hoodPivot.add(hoodPlate);
 const player={x:-6.8,z:0,h:0,y:0,climbed:false};
 
+createDepot(-1,0x1f6feb);
+createDepot(1,0xd33a3a);
 // fuel (ball.state: FREE = on the field, HELD = carried by the player, AI_HELD = carried by the red robot)
 const FREE=0,HELD=1,AI_HELD=2;
 const fuelGeometry=new THREE.SphereGeometry(.075,10,8),fuelMaterial=makeMaterial(0xf2c200,{roughness:.9}),fuelBalls=[];
-for(let i=0;i<130;i++){
+for(let i=0;i<178;i++){
   const m=new THREE.Mesh(fuelGeometry,fuelMaterial);
   m.castShadow=true;
   const ball={m,v:new THREE.Vector3(),state:FREE};
   fuelBalls.push(ball);
-   m.position.set((Math.random()-.5)*6,.075,(Math.random()-.5)*5.6);
+   if(i>=130){const spot=depotSpot(i-130);m.position.set(spot.x,.075,spot.z)}
+  else m.position.set((Math.random()-.5)*6,.075,(Math.random()-.5)*5.6);
   scene.add(m)
 }
 let playerHeld=0;
@@ -378,9 +394,9 @@ for(let i=0;i<8;i++){
 
 // red AI robot + red tower
 {
-  const m=makeMaterial(0xd8dde3);
+  const m=makeMaterial(0xd33a3a);
   [-.7,.7].forEach(dz=>addSolidBox(.08,1.7,.08,m,-BLUE_TOWER.x,.85,-BLUE_TOWER.z+dz,true));
-  [.69,1.14,1.6].forEach(y=>addSolidBox(.05,.05,1.4,makeMaterial(0xe8b400),-BLUE_TOWER.x,y,-BLUE_TOWER.z,false))
+  [.69,1.14,1.6].forEach(y=>addSolidBox(.05,.05,1.4,makeMaterial(0xd33a3a),-BLUE_TOWER.x,y,-BLUE_TOWER.z,false))
 }
 const aiBot={x:6.8,z:0,h:Math.PI,y:0,held:8,climbed:false,sT:0},aiBotMesh=new THREE.Group();
 scene.add(aiBotMesh);
@@ -688,7 +704,7 @@ const DRIVETRAINS={
 };
 let drivetrain='swerve';
 const velocity={x:0,z:0,fwd:0};
-const VERSION='0.1',VERSION_LABEL='Alpha v'+VERSION;
+const VERSION='0.1',VERSION_LABEL='v'+VERSION+' alpha';
 let aiEnabled=true,aiWasEnabled=true,settingsTab='general';
 try{if(localStorage.getItem('aiEnabled')==='0')aiEnabled=false}catch(e){}
 let shooterType='standard';
@@ -977,6 +993,23 @@ byId('go').onclick=()=>{
   matchStarted=true;
   byId('go').blur()
 };
+// deactivation warning: the hub that is about to turn off pulses for 3 seconds before each shift change; both pulse in the last 3 seconds
+const PULSE_TIME=3,HUB_GREEN=0x22dd66,SHIFT_CHANGES=[30,55,80,105];
+function hubPulsing(side){
+  if(matchTime>=160-PULSE_TIME&&matchTime<160)return true;
+  return SHIFT_CHANGES.some(change=>matchTime>=change-PULSE_TIME&&matchTime<change&&isHubActive(side,change-.01)&&!isHubActive(side,change+.01));
+}
+const pulseGlow=()=>.55+.45*Math.sin(matchTime*Math.PI*4);
+// when the match ends the hoppers turn green (the hub bodies keep their alliance color); restart puts the colors back
+function setHubsGreen(on){
+  for(const k of ['me','opp']){
+    const hub=hubs[k];
+    hub.mat.color.setHex(on?HUB_GREEN:0x888888);
+    hub.mat.emissive.setHex(on?HUB_GREEN:hub.c);
+    hub.mat.emissiveIntensity=on?1:.9;
+  }
+}
+
 function isHubActive(side,time=matchTime){
   if(time<30||time>=130)return true;
   const k=Math.floor((time-30)/25);
@@ -1145,6 +1178,7 @@ for(const k of ['me','opp']){
 }
 function endMatch(){
   matchOver=true;
+  setHubsGreen(true);
   const myC=playerClimbPoints(),oc=aiClimbPoints(),me=playerFuelScore+myC,op=aiFuelScore+oc;
    byId('menuCard').style.display='none';
   const resultCard=byId('resultCard');
@@ -1160,7 +1194,8 @@ function resetFuel(){
     else if(i<16&&aiEnabled){ball.state=AI_HELD;scene.remove(ball.m)}
     else{
       ball.state=FREE;
-      ball.m.position.set((Math.random()-.5)*6,.075,(Math.random()-.5)*5.6);
+      if(i>=130){const spot=depotSpot(i-130);ball.m.position.set(spot.x,.075,spot.z)}
+      else ball.m.position.set((Math.random()-.5)*6,.075,(Math.random()-.5)*5.6);
       scene.add(ball.m);
     }
   });
@@ -1191,6 +1226,7 @@ function restartMatch(){
   aiBotMesh.rotation.z=0;
   aiBotMesh.visible=aiEnabled;
   for(const k of ['me','opp']){drawLabel(hubs[k].scoreLabel,0,k==='me'?'#6fa8ff':'#ff7b7b');hubs[k].scoreLabel.last=0}
+  setHubsGreen(false);
   byId('resultCard').style.display='none';
   byId('menuCard').style.display='block';
   byId('msg').style.display='flex';
@@ -1296,8 +1332,8 @@ updatePlayerShooter(dt);
   byId('hb').className=playerHubActive?'on':'offc';
    byId('hr').textContent='Opponent (red) · hub '+(aiHubActive?'ACTIVE':'off');
   byId('hr').className=aiHubActive?'on':'offc';
-   hubs.me.mat.emissiveIntensity=playerHubActive?.9:0;
-  hubs.opp.mat.emissiveIntensity=aiHubActive?.9:0;
+   hubs.me.mat.emissiveIntensity=hubPulsing('me')?pulseGlow():(playerHubActive?.9:0);
+  hubs.opp.mat.emissiveIntensity=hubPulsing('opp')?pulseGlow():(aiHubActive?.9:0);
    byId('held').textContent=playerHeld;
   byId('heldCap').textContent=playerCapacity();
 byId('shooterInfo').textContent='Shooter '+Math.round(playerShooter.rpm)+' / '+Math.round(playerShooter.target)+' RPM';
